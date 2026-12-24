@@ -4,66 +4,113 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>크리스마스 이브 3vs3 풀리그 실시간 점수판</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      background-color: #060913;
+      background-image:
+        radial-gradient(ellipse 65% 45% at 12% 0%, rgba(225, 29, 72, 0.14), transparent 60%),
+        radial-gradient(ellipse 65% 45% at 88% 0%, rgba(16, 185, 129, 0.14), transparent 60%),
+        radial-gradient(ellipse 50% 40% at 50% 100%, rgba(245, 158, 11, 0.08), transparent 60%);
+      background-attachment: fixed;
+    }
     .tabular-nums { font-variant-numeric: tabular-nums; }
     input:focus { outline: none; }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .glass-inner {
+      background: rgba(9, 13, 24, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .festive-bar {
+      background: linear-gradient(90deg, #f43f5e 0%, #f59e0b 50%, #10b981 100%);
+    }
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
+      50% { box-shadow: 0 0 18px 2px rgba(245, 158, 11, 0.25); }
+    }
+    .animate-tie-glow {
+      animation: pulse-glow 2.2s infinite;
+    }
   </style>
 </head>
-<body class="bg-[#0b0f17] text-slate-100 antialiased m-0 p-0 min-h-screen">
-  <div class="max-w-4xl mx-auto px-4 py-6 space-y-6">
+<body class="text-slate-100 antialiased m-0 p-0 min-h-screen relative overflow-x-hidden">
+  <!-- Subtle Snowfall Canvas -->
+  <canvas id="snowCanvas" class="fixed inset-0 pointer-events-none z-0 opacity-45"></canvas>
+
+  <div class="relative z-10 max-w-4xl mx-auto px-4 py-6 sm:py-8 space-y-6">
 
     <!-- Header -->
-    <header class="bg-[#131926] border border-slate-800 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-lg shadow-black/30">
-      <div class="space-y-1 min-w-0">
-        <div class="flex items-center gap-2">
-          <span class="text-xl" aria-hidden="true">🏆</span>
-          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">크리스마스 이브 3vs3 풀리그 실시간 점수판</h1>
+    <header class="glass-card rounded-2xl overflow-hidden shadow-2xl shadow-black/40">
+      <div class="h-1 w-full festive-bar"></div>
+      <div class="p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="space-y-1.5 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-rose-500/15 text-rose-300 border border-rose-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>
+              LIVE
+            </span>
+            <span id="progressPill" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/5 text-slate-300 border border-white/10 tabular-nums">
+              0 / 9 경기 완료
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-2xl" aria-hidden="true">🏆</span>
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">크리스마스 이브 3vs3 풀리그</h1>
+          </div>
+          <p id="headerRuleText" class="text-xs text-slate-400">
+            승리 +3점 · 원정 우세 가산점 +1점 · 동률 시 득실차 우선
+          </p>
         </div>
-        <p id="headerRuleText" class="text-xs text-slate-400">
-          승리 +3점 · 원정 우세 가산점 +1점 (타 팀 게임에서 홈팀보다 다승 시) · 동률 시 득실차 우선
-        </p>
-      </div>
-      <div class="flex flex-nowrap items-center gap-2 shrink-0">
-        <button
-          id="rulesBtn"
-          type="button"
-          class="whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 transition cursor-pointer"
-        >
-          📖 점수규칙
-        </button>
-        <button
-          id="copyTextBtn"
-          type="button"
-          class="whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition cursor-pointer shadow-sm"
-        >
-          📋 텍스트 점수판 복사
-        </button>
-        <button
-          id="resetBtn"
-          type="button"
-          class="whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition cursor-pointer"
-        >
-          ↺ 초기화
-        </button>
+
+        <div class="flex flex-nowrap items-center gap-2 shrink-0">
+          <button
+            id="rulesBtn"
+            type="button"
+            class="whitespace-nowrap px-3 py-2 rounded-xl text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-400/25 hover:bg-sky-500/25 hover:border-sky-400/40 transition cursor-pointer"
+          >
+            📖 점수규칙
+          </button>
+          <button
+            id="copyTextBtn"
+            type="button"
+            class="whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-500 hover:to-teal-500 transition cursor-pointer shadow-lg shadow-emerald-950/50"
+          >
+            📋 점수판 복사
+          </button>
+          <button
+            id="resetBtn"
+            type="button"
+            class="whitespace-nowrap px-3 py-2 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 border border-white/10 hover:bg-white/10 hover:text-white transition cursor-pointer"
+          >
+            ↺ 초기화
+          </button>
+        </div>
       </div>
     </header>
 
     <!-- Toast Notification -->
-    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white shadow-xl">
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white shadow-2xl border border-emerald-400/30">
       복사되었습니다!
     </div>
 
     <!-- Rules Modal -->
     <div
       id="rulesModal"
-      class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="rulesModalTitle"
     >
-      <div class="w-full max-w-md bg-[#131926] border border-slate-700 rounded-2xl shadow-2xl overflow-hidden">
-        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+      <div class="w-full max-w-md glass-card rounded-2xl shadow-2xl overflow-hidden border border-white/15">
+        <div class="h-1 w-full festive-bar"></div>
+        <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
           <h3 id="rulesModalTitle" class="text-base font-bold text-white flex items-center gap-2">
             <span>📖</span> 점수 및 순위 규칙
           </h3>
@@ -71,23 +118,23 @@
             id="closeRulesX"
             type="button"
             aria-label="닫기"
-            class="w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer flex items-center justify-center text-sm"
+            class="w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer flex items-center justify-center text-sm"
           >
             ✕
           </button>
         </div>
 
-        <div class="p-5 space-y-4 text-sm text-slate-300 leading-relaxed">
-          <div class="p-3 rounded-xl bg-[#0d121c] border border-slate-800 space-y-1">
+        <div class="p-5 space-y-3 text-sm text-slate-300 leading-relaxed">
+          <div class="p-3.5 rounded-xl glass-inner space-y-1">
             <div class="text-xs font-bold text-amber-400">1. 기본 승점</div>
             <p class="text-xs text-slate-300">
               • 경기 승리 시 <strong class="text-white">+3점</strong> / 패배 시 <strong class="text-white">0점</strong>
             </p>
           </div>
 
-          <div class="p-3 rounded-xl bg-[#0d121c] border border-sky-500/30 space-y-1">
+          <div class="p-3.5 rounded-xl bg-sky-500/10 border border-sky-400/25 space-y-1">
             <div class="text-xs font-bold text-sky-300">2. 원정 우세 가산점 (+1점) ⭐</div>
-            <p class="text-xs text-slate-300">
+            <p class="text-xs text-slate-200">
               • 타 팀의 게임(예: 1라운드 A팀 게임)에서 <strong class="text-white">홈팀보다 승리 횟수가 더 많은 원정팀</strong>에게 라운드당 <strong class="text-sky-300">+1점</strong> 가산
             </p>
             <p class="text-xs text-slate-400">
@@ -95,29 +142,29 @@
             </p>
           </div>
 
-          <div class="p-3 rounded-xl bg-[#0d121c] border border-slate-800 space-y-1">
+          <div class="p-3.5 rounded-xl glass-inner space-y-1">
             <div class="text-xs font-bold text-emerald-400">3. 라운드별 경기 방식</div>
             <p class="text-xs text-slate-300">
               • 각 라운드마다 <strong class="text-white">3판 2선 / 5판 3선 / 7판 4선 / 한판승부</strong> 중 자유롭게 선택 가능하며, 목표 승수 달성 시 승자가 자동 판정됩니다.
             </p>
           </div>
 
-          <div class="p-3 rounded-xl bg-[#0d121c] border border-slate-800 space-y-1">
-            <div class="text-xs font-bold text-rose-300">4. 최종 순위 결정 기준</div>
+          <div class="p-3.5 rounded-xl glass-inner space-y-1">
+            <div class="text-xs font-bold text-rose-300">4. 최종 순위 및 연장전</div>
             <p class="text-xs text-slate-300">
               ① <strong class="text-white">총 승점</strong> (기본 승점 + 가산점) → ② <strong class="text-white">라운드 득실차</strong> (득 − 실) → ③ <strong class="text-white">가산점</strong> → ④ <strong class="text-white">총 득점</strong> 순
             </p>
             <p class="text-xs text-slate-400">
-              ※ 총 승점과 득실차가 모두 같아 1위 동률이 발생하면 연장전 알림이 표시됩니다.
+              ※ 1위 동률 발생 시 알림 버튼을 눌러 돌림판으로 연장전 게임을 정할 수 있습니다.
             </p>
           </div>
         </div>
 
-        <div class="px-5 py-3 border-t border-slate-800 flex justify-end">
+        <div class="px-5 py-3.5 border-t border-white/10 flex justify-end">
           <button
             id="closeRulesBtn"
             type="button"
-            class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition cursor-pointer"
+            class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition cursor-pointer"
           >
             확인
           </button>
@@ -126,54 +173,57 @@
     </div>
 
     <!-- Team Name Setup -->
-    <section class="bg-[#131926] border border-slate-800 rounded-xl p-4 space-y-3 shadow-md shadow-black/20">
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm font-semibold text-slate-100 flex items-center gap-1.5">
-          <span>🎄</span> 팀명 설정
-        </h2>
-        <span class="text-xs text-slate-400">입력 시 모든 경기표에 자동 반영</span>
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="glass-card rounded-2xl p-3.5 border-t-2 border-t-rose-500/80 space-y-2 shadow-lg shadow-black/25">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30">A팀</span>
+          <span id="teamMiniA" class="text-[11px] font-medium text-slate-400 tabular-nums">0승 0패 · 0점</span>
+        </div>
+        <input
+          id="teamNameA"
+          type="text"
+          placeholder="A팀 이름 입력"
+          class="w-full bg-black/30 border border-white/10 focus:border-rose-400/60 rounded-xl px-3 py-2 text-sm font-medium text-white placeholder:text-slate-500 transition"
+        />
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div class="flex items-center gap-2 bg-[#0d121c] border border-slate-800 focus-within:border-rose-500/60 rounded-lg px-3 py-2 transition">
-          <span class="text-xs font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 shrink-0">A팀</span>
-          <input
-            id="teamNameA"
-            type="text"
-            placeholder="A팀 이름 입력"
-            class="w-full bg-transparent text-sm text-slate-100 placeholder:text-slate-500"
-          />
+
+      <div class="glass-card rounded-2xl p-3.5 border-t-2 border-t-emerald-500/80 space-y-2 shadow-lg shadow-black/25">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">B팀</span>
+          <span id="teamMiniB" class="text-[11px] font-medium text-slate-400 tabular-nums">0승 0패 · 0점</span>
         </div>
-        <div class="flex items-center gap-2 bg-[#0d121c] border border-slate-800 focus-within:border-emerald-500/60 rounded-lg px-3 py-2 transition">
-          <span class="text-xs font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">B팀</span>
-          <input
-            id="teamNameB"
-            type="text"
-            placeholder="B팀 이름 입력"
-            class="w-full bg-transparent text-sm text-slate-100 placeholder:text-slate-500"
-          />
+        <input
+          id="teamNameB"
+          type="text"
+          placeholder="B팀 이름 입력"
+          class="w-full bg-black/30 border border-white/10 focus:border-emerald-400/60 rounded-xl px-3 py-2 text-sm font-medium text-white placeholder:text-slate-500 transition"
+        />
+      </div>
+
+      <div class="glass-card rounded-2xl p-3.5 border-t-2 border-t-amber-500/80 space-y-2 shadow-lg shadow-black/25">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30">C팀</span>
+          <span id="teamMiniC" class="text-[11px] font-medium text-slate-400 tabular-nums">0승 0패 · 0점</span>
         </div>
-        <div class="flex items-center gap-2 bg-[#0d121c] border border-slate-800 focus-within:border-amber-500/60 rounded-lg px-3 py-2 transition">
-          <span class="text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">C팀</span>
-          <input
-            id="teamNameC"
-            type="text"
-            placeholder="C팀 이름 입력"
-            class="w-full bg-transparent text-sm text-slate-100 placeholder:text-slate-500"
-          />
-        </div>
+        <input
+          id="teamNameC"
+          type="text"
+          placeholder="C팀 이름 입력"
+          class="w-full bg-black/30 border border-white/10 focus:border-amber-400/60 rounded-xl px-3 py-2 text-sm font-medium text-white placeholder:text-slate-500 transition"
+        />
       </div>
     </section>
 
     <!-- Live Standings -->
-    <section class="bg-[#131926] border border-slate-800 rounded-xl p-4 space-y-3 shadow-md shadow-black/20">
+    <section class="glass-card rounded-2xl p-5 space-y-4 shadow-xl shadow-black/30">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-sm font-semibold text-slate-100 flex items-center gap-1.5">
+        <h2 class="text-sm font-bold text-white flex items-center gap-2 tracking-tight">
           <span>📊</span> 실시간 종합 순위
         </h2>
         <button
           id="tieAlert"
           type="button"
-          class="hidden text-xs font-semibold px-3 py-1.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition cursor-pointer shadow-sm"
+          class="hidden animate-tie-glow text-xs font-bold px-3.5 py-1.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/50 hover:bg-amber-500/30 transition cursor-pointer"
         >
           ⚠️ 1위 동률 발생 — 연장전 룰렛 돌리기 🎡
         </button>
@@ -182,17 +232,17 @@
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse text-sm">
           <thead>
-            <tr class="border-b border-slate-800 text-xs text-slate-400">
-              <th class="py-2 px-2 font-medium w-12 text-center">순위</th>
-              <th class="py-2 px-3 font-medium">팀</th>
-              <th class="py-2 px-2 font-medium text-center">전적</th>
-              <th class="py-2 px-2 font-medium text-center">가산점</th>
-              <th class="py-2 px-2 font-medium text-center">총 승점</th>
-              <th class="py-2 px-2 font-medium text-center">득실차</th>
-              <th class="py-2 px-2 font-medium text-center">득 / 실</th>
+            <tr class="border-b border-white/10 text-[11px] uppercase tracking-wider text-slate-400">
+              <th class="py-2.5 px-2 font-semibold w-14 text-center">순위</th>
+              <th class="py-2.5 px-3 font-semibold">팀</th>
+              <th class="py-2.5 px-2 font-semibold text-center">전적</th>
+              <th class="py-2.5 px-2 font-semibold text-center">가산점</th>
+              <th class="py-2.5 px-2 font-semibold text-center">총 승점</th>
+              <th class="py-2.5 px-2 font-semibold text-center">득실차</th>
+              <th class="py-2.5 px-2 font-semibold text-center">득 / 실</th>
             </tr>
           </thead>
-          <tbody id="standingsBody" class="divide-y divide-slate-800/80 tabular-nums">
+          <tbody id="standingsBody" class="divide-y divide-white/5 tabular-nums">
           </tbody>
         </table>
       </div>
@@ -200,8 +250,8 @@
 
     <!-- Rounds & Matches -->
     <section class="space-y-4">
-      <div class="flex items-center justify-between gap-2">
-        <h2 class="text-sm font-semibold text-slate-100 flex items-center gap-1.5">
+      <div class="flex items-center justify-between gap-2 px-1">
+        <h2 class="text-sm font-bold text-white flex items-center gap-2 tracking-tight">
           <span>⚔️</span> 경기별 기록
         </h2>
         <span class="text-xs text-slate-400">라운드별 목표 승수 도달 시 승자 자동 판정</span>
@@ -214,59 +264,57 @@
     <!-- Overtime Roulette Modal -->
     <div
       id="rouletteModal"
-      class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="rouletteModalTitle"
     >
-      <div class="w-full max-w-md bg-[#131926] border border-slate-700 rounded-2xl shadow-2xl overflow-hidden">
-        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+      <div class="w-full max-w-md glass-card rounded-2xl shadow-2xl overflow-hidden border border-white/15">
+        <div class="h-1 w-full festive-bar"></div>
+        <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
           <div>
             <h3 id="rouletteModalTitle" class="text-base font-bold text-white flex items-center gap-2">
               <span>🎡</span> 연장전 게임 돌림판
             </h3>
-            <p id="rouletteMatchupText" class="text-xs text-amber-300 mt-0.5"></p>
+            <p id="rouletteMatchupText" class="text-xs text-amber-300 mt-0.5 font-medium"></p>
           </div>
           <button
             id="closeRouletteX"
             type="button"
             aria-label="닫기"
-            class="w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer flex items-center justify-center text-sm"
+            class="w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer flex items-center justify-center text-sm"
           >
             ✕
           </button>
         </div>
 
         <div class="p-5 space-y-4">
-          <!-- Wheel -->
           <div class="relative flex flex-col items-center">
-            <div class="w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-t-[16px] border-t-amber-400 mb-1 z-10 drop-shadow"></div>
-            <canvas id="rouletteCanvas" width="260" height="260" class="rounded-full shadow-lg shadow-black/50"></canvas>
+            <div class="w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-t-[16px] border-t-amber-400 mb-1 z-10 drop-shadow-[0_0_8px_rgba(245,158,11,0.6)]"></div>
+            <canvas id="rouletteCanvas" width="260" height="260" class="rounded-full shadow-2xl shadow-black/60 ring-2 ring-white/10"></canvas>
           </div>
 
-          <!-- Result -->
-          <div id="rouletteResultBox" class="hidden text-center p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30">
-            <div class="text-xs text-emerald-300">당첨된 연장전 게임</div>
-            <div id="rouletteResultText" class="text-base font-bold text-white mt-0.5"></div>
+          <div id="rouletteResultBox" class="hidden text-center p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35">
+            <div class="text-xs text-emerald-300 font-medium">당첨된 연장전 게임</div>
+            <div id="rouletteResultText" class="text-base font-extrabold text-white mt-0.5"></div>
           </div>
 
-          <!-- Custom items input -->
           <div class="space-y-1.5">
             <label for="rouletteItemsInput" class="block text-xs text-slate-400">돌림판 항목 (쉼표로 구분해 수정 가능)</label>
             <input
               id="rouletteItemsInput"
               type="text"
               value="A팀 게임, B팀 게임, C팀 게임"
-              class="w-full bg-[#0d121c] border border-slate-800 focus:border-slate-600 rounded-lg px-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 transition"
+              class="w-full bg-black/35 border border-white/10 focus:border-amber-400/50 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 transition"
             />
           </div>
         </div>
 
-        <div class="px-5 py-3.5 border-t border-slate-800 flex items-center justify-between gap-2">
+        <div class="px-5 py-3.5 border-t border-white/10 flex items-center justify-between gap-2">
           <button
             id="spinRouletteBtn"
             type="button"
-            class="flex-1 px-4 py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 transition cursor-pointer"
+            class="flex-1 px-4 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 hover:from-amber-400 hover:to-orange-400 transition cursor-pointer shadow-lg shadow-amber-950/40"
           >
             🎡 돌림판 돌리기
           </button>
@@ -274,7 +322,7 @@
             id="startOvertimeBtn"
             type="button"
             disabled
-            class="flex-1 px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+            class="flex-1 px-4 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-500 hover:to-teal-500 disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
           >
             ⚔️ 연장전 라운드 추가
           </button>
@@ -285,6 +333,43 @@
   </div>
 
   <script>
+    // Subtle snowfall background
+    (function initSnow() {
+      const canvas = document.getElementById('snowCanvas');
+      const ctx = canvas.getContext('2d');
+      let w, h, flakes;
+      function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+        flakes = Array.from({ length: 42 }, () => ({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: Math.random() * 1.8 + 0.6,
+          vy: Math.random() * 0.55 + 0.25,
+          vx: (Math.random() - 0.5) * 0.35,
+          o: Math.random() * 0.55 + 0.2,
+        }));
+      }
+      function tick() {
+        ctx.clearRect(0, 0, w, h);
+        for (const f of flakes) {
+          f.y += f.vy;
+          f.x += f.vx;
+          if (f.y > h) { f.y = -4; f.x = Math.random() * w; }
+          if (f.x > w) f.x = 0;
+          if (f.x < 0) f.x = w;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(226, 232, 240, ${f.o})`;
+          ctx.fill();
+        }
+        requestAnimationFrame(tick);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+      tick();
+    })();
+
     const STORAGE_KEY = 'xmas_eve_3v3_scoreboard_v1';
 
     const FORMATS = {
@@ -292,6 +377,12 @@
       bo5: { label: '5판 3선승제', short: '5판 3선', targetWins: 3 },
       bo7: { label: '7판 4선승제', short: '7판 4선', targetWins: 4 },
       bo1: { label: '한판승부', short: '한판승부', targetWins: 1 },
+    };
+
+    const TEAM_THEME = {
+      A: { dot: 'bg-rose-400', badge: 'bg-rose-500/20 text-rose-300 border-rose-500/30', border: 'border-l-rose-500/70' },
+      B: { dot: 'bg-emerald-400', badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30', border: 'border-l-emerald-500/70' },
+      C: { dot: 'bg-amber-400', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/30', border: 'border-l-amber-500/70' },
     };
 
     function createDefaultState() {
@@ -359,16 +450,16 @@
       }
     }
 
-    function getRoundFormat(round) {
-      return FORMATS[round.format] || FORMATS.bo3;
-    }
-
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch {
         // ignore storage errors
       }
+    }
+
+    function getRoundFormat(round) {
+      return FORMATS[round.format] || FORMATS.bo3;
     }
 
     function teamLabel(code, withParens = false) {
@@ -408,6 +499,8 @@
         C: { code: 'C', wins: 0, losses: 0, basePoints: 0, bonusPoints: 0, points: 0, gf: 0, ga: 0, diff: 0 },
       };
 
+      let completedMatches = 0;
+
       for (const round of state.rounds) {
         for (const m of round.matches) {
           stats[m.left].gf += m.leftScore;
@@ -420,10 +513,12 @@
             stats[m.left].wins += 1;
             stats[m.left].basePoints += 3;
             stats[m.right].losses += 1;
+            completedMatches += 1;
           } else if (winner === m.right) {
             stats[m.right].wins += 1;
             stats[m.right].basePoints += 3;
             stats[m.left].losses += 1;
+            completedMatches += 1;
           }
         }
 
@@ -432,6 +527,8 @@
           stats[code].bonusPoints += 1;
         }
       }
+
+      document.getElementById('progressPill').textContent = `${completedMatches} / 9 경기 완료`;
 
       const list = Object.values(stats).map((s) => ({
         ...s,
@@ -480,6 +577,11 @@
       const tbody = document.getElementById('standingsBody');
       const tieAlert = document.getElementById('tieAlert');
 
+      standings.forEach((s) => {
+        const mini = document.getElementById(`teamMini${s.code}`);
+        if (mini) mini.textContent = `${s.wins}승 ${s.losses}패 · ${s.points}점`;
+      });
+
       const hasAnyMatch = standings.some((s) => s.wins > 0 || s.losses > 0);
       const topTied =
         hasAnyMatch &&
@@ -499,21 +601,28 @@
               ? 'text-emerald-400 font-semibold'
               : s.diff < 0
               ? 'text-rose-400 font-semibold'
-              : 'text-slate-400';
+              : 'text-slate-500';
           const badge = hasAnyMatch ? rankBadges[s.rank] || `${s.rank}위` : '-';
+          const isLeader = hasAnyMatch && s.rank === 1;
+          const rowBg = isLeader ? 'bg-amber-500/[0.06] hover:bg-amber-500/[0.1]' : 'hover:bg-white/[0.03]';
           const bonusHtml =
             s.bonusPoints > 0
-              ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 text-xs font-semibold">+${s.bonusPoints}</span>`
-              : `<span class="text-slate-500 text-xs">0</span>`;
+              ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30 text-xs font-bold">+${s.bonusPoints}</span>`
+              : `<span class="text-slate-600 text-xs">-</span>`;
           return `
-            <tr class="hover:bg-slate-800/40 transition">
-              <td class="py-2.5 px-2 text-center font-semibold">${badge}</td>
-              <td class="py-2.5 px-3 font-medium text-slate-100">${escapeHtml(teamLabel(s.code, true))}</td>
-              <td class="py-2.5 px-2 text-center text-slate-300">${s.wins}승 ${s.losses}패</td>
-              <td class="py-2.5 px-2 text-center">${bonusHtml}</td>
-              <td class="py-2.5 px-2 text-center font-bold text-amber-400">${s.points}점</td>
-              <td class="py-2.5 px-2 text-center ${diffClass}">${diffStr}</td>
-              <td class="py-2.5 px-2 text-center text-xs text-slate-400">${s.gf} / ${s.ga}</td>
+            <tr class="${rowBg} transition">
+              <td class="py-3 px-2 text-center text-base">${badge}</td>
+              <td class="py-3 px-3 font-semibold text-white">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full ${TEAM_THEME[s.code].dot} shrink-0"></span>
+                  <span>${escapeHtml(teamLabel(s.code, true))}</span>
+                </div>
+              </td>
+              <td class="py-3 px-2 text-center text-slate-300 font-medium">${s.wins}승 ${s.losses}패</td>
+              <td class="py-3 px-2 text-center">${bonusHtml}</td>
+              <td class="py-3 px-2 text-center font-extrabold text-amber-400 text-base">${s.points}점</td>
+              <td class="py-3 px-2 text-center ${diffClass}">${diffStr}</td>
+              <td class="py-3 px-2 text-center text-xs text-slate-400">${s.gf} / ${s.ga}</td>
             </tr>
           `;
         })
@@ -527,12 +636,13 @@
       container.innerHTML = state.rounds
         .map((round, rIdx) => {
           const fmt = getRoundFormat(round);
+          const ownerTheme = TEAM_THEME[round.owner];
           const formatButtons = formatKeys
             .map((key) => {
               const active = round.format === key;
               const cls = active
-                ? 'px-2 py-1 rounded text-xs font-semibold bg-emerald-600 text-white transition cursor-pointer'
-                : 'px-2 py-1 rounded text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer';
+                ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition cursor-pointer'
+                : 'px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-white/5 transition cursor-pointer';
               return `<button type="button" data-round-format="${key}" data-r="${rIdx}" class="${cls}">${FORMATS[key].short}</button>`;
             })
             .join('');
@@ -543,44 +653,44 @@
               const leftWon = winner === m.left;
               const rightWon = winner === m.right;
               const winnerBadge = winner
-                ? `<span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">승: ${escapeHtml(teamLabel(winner))}</span>`
-                : `<span class="text-xs text-slate-500">진행 전 / 중</span>`;
+                ? `<span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">🏆 ${escapeHtml(teamLabel(winner))}</span>`
+                : `<span class="text-xs text-slate-500">대기 / 진행 중</span>`;
+
+              const rowBorder = winner ? 'border-emerald-500/25 bg-emerald-500/[0.03]' : 'border-white/5';
 
               return `
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-[#0d121c] border border-slate-800">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl glass-inner ${rowBorder} transition">
                   <div class="flex items-center gap-2 text-xs text-slate-400 shrink-0">
-                    <span class="font-semibold text-slate-200">${mIdx + 1}경기</span>
+                    <span class="font-bold text-slate-300 bg-white/5 px-2 py-0.5 rounded-md">${mIdx + 1}경기</span>
                   </div>
 
                   <div class="flex items-center justify-between sm:justify-center gap-2 sm:gap-4 flex-1 min-w-0">
-                    <!-- Left Team -->
-                    <div class="flex items-center gap-2 min-w-0 flex-1 justify-end">
-                      <span class="text-sm truncate ${leftWon ? 'font-bold text-emerald-400' : 'font-medium text-slate-200'}">${escapeHtml(teamLabel(m.left))}</span>
-                      <div class="flex items-center gap-1 shrink-0">
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1 justify-end">
+                      <span class="text-sm truncate ${leftWon ? 'font-bold text-emerald-300' : 'font-medium text-slate-200'}">${escapeHtml(teamLabel(m.left))}</span>
+                      <div class="flex items-center gap-1 shrink-0 bg-black/40 p-1 rounded-xl border border-white/10">
                         <button type="button" data-action="dec" data-r="${rIdx}" data-m="${mIdx}" data-side="left"
-                          class="w-7 h-7 rounded-md bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold hover:bg-slate-700 transition cursor-pointer">−</button>
-                        <span class="w-7 text-center text-base font-bold tabular-nums text-white">${m.leftScore}</span>
+                          class="w-7 h-7 rounded-lg bg-white/5 text-slate-200 text-xs font-bold hover:bg-white/15 active:scale-95 transition cursor-pointer">−</button>
+                        <span class="w-7 text-center text-base font-extrabold tabular-nums text-white">${m.leftScore}</span>
                         <button type="button" data-action="inc" data-r="${rIdx}" data-m="${mIdx}" data-side="left"
-                          class="w-7 h-7 rounded-md bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold hover:bg-slate-700 transition cursor-pointer">+</button>
+                          class="w-7 h-7 rounded-lg bg-white/5 text-slate-200 text-xs font-bold hover:bg-white/15 active:scale-95 transition cursor-pointer">+</button>
                       </div>
                     </div>
 
-                    <span class="text-xs font-bold text-slate-500 shrink-0">:</span>
+                    <span class="text-xs font-extrabold text-slate-600 shrink-0">VS</span>
 
-                    <!-- Right Team -->
-                    <div class="flex items-center gap-2 min-w-0 flex-1 justify-start">
-                      <div class="flex items-center gap-1 shrink-0">
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1 justify-start">
+                      <div class="flex items-center gap-1 shrink-0 bg-black/40 p-1 rounded-xl border border-white/10">
                         <button type="button" data-action="dec" data-r="${rIdx}" data-m="${mIdx}" data-side="right"
-                          class="w-7 h-7 rounded-md bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold hover:bg-slate-700 transition cursor-pointer">−</button>
-                        <span class="w-7 text-center text-base font-bold tabular-nums text-white">${m.rightScore}</span>
+                          class="w-7 h-7 rounded-lg bg-white/5 text-slate-200 text-xs font-bold hover:bg-white/15 active:scale-95 transition cursor-pointer">−</button>
+                        <span class="w-7 text-center text-base font-extrabold tabular-nums text-white">${m.rightScore}</span>
                         <button type="button" data-action="inc" data-r="${rIdx}" data-m="${mIdx}" data-side="right"
-                          class="w-7 h-7 rounded-md bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold hover:bg-slate-700 transition cursor-pointer">+</button>
+                          class="w-7 h-7 rounded-lg bg-white/5 text-slate-200 text-xs font-bold hover:bg-white/15 active:scale-95 transition cursor-pointer">+</button>
                       </div>
-                      <span class="text-sm truncate ${rightWon ? 'font-bold text-emerald-400' : 'font-medium text-slate-200'}">${escapeHtml(teamLabel(m.right))}</span>
+                      <span class="text-sm truncate ${rightWon ? 'font-bold text-emerald-300' : 'font-medium text-slate-200'}">${escapeHtml(teamLabel(m.right))}</span>
                     </div>
                   </div>
 
-                  <div class="sm:w-32 flex justify-end shrink-0">
+                  <div class="sm:w-36 flex justify-end shrink-0">
                     ${winnerBadge}
                   </div>
                 </div>
@@ -590,51 +700,33 @@
 
           const bonusTeams = getRoundBonusTeams(round);
           const bonusBadgeHtml = bonusTeams.length
-            ? `<span class="text-xs font-medium px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">⭐ 원정 가산점: ${bonusTeams.map((c) => `${escapeHtml(teamLabel(c))} +1`).join(', ')}</span>`
+            ? `<span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30">⭐ 원정 가산점: ${bonusTeams.map((c) => `${escapeHtml(teamLabel(c))} +1`).join(', ')}</span>`
             : '';
 
           return `
-            <div class="bg-[#131926] border border-slate-800 rounded-xl p-4 space-y-3 shadow-md shadow-black/20">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-800">
+            <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-xl shadow-black/25 border-l-4 ${ownerTheme.border}">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-white/10">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700">
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white/5 text-white border border-white/10">
                     ${round.id}라운드 · ${round.time}
                   </span>
-                  <span class="text-xs font-medium text-slate-400">${round.owner}팀 게임</span>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-md border ${ownerTheme.badge}">${round.owner}팀 게임</span>
                   ${bonusBadgeHtml}
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <div class="inline-flex flex-wrap items-center gap-1 bg-[#0d121c] border border-slate-800 rounded-lg p-1">
+                  <div class="inline-flex flex-wrap items-center gap-1 bg-black/35 border border-white/10 rounded-xl p-1">
                     ${formatButtons}
                   </div>
-                  <span class="text-xs text-slate-400">${fmt.targetWins === 1 ? '1승 판정' : `${fmt.targetWins}승 선취`}</span>
+                  <span class="text-[11px] text-slate-400 font-medium">${fmt.targetWins === 1 ? '1승 판정' : `${fmt.targetWins}승 선취`}</span>
                 </div>
               </div>
-              <div class="space-y-2">
+              <div class="space-y-2.5">
                 ${matchesHtml}
               </div>
             </div>
           `;
         })
         .join('');
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function escapeAttr(str) {
-      return escapeHtml(str).replace(/'/g, '&#39;');
-    }
-
-    function syncInputsFromState() {
-      document.getElementById('teamNameA').value = state.teams.A;
-      document.getElementById('teamNameB').value = state.teams.B;
-      document.getElementById('teamNameC').value = state.teams.C;
     }
 
     function renderOvertime() {
@@ -646,13 +738,12 @@
       }
 
       const formatKeys = ['bo1', 'bo3', 'bo5', 'bo7'];
-      const fmt = getRoundFormat(ot);
       const formatButtons = formatKeys
         .map((key) => {
           const active = ot.format === key;
           const cls = active
-            ? 'px-2 py-1 rounded text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer'
-            : 'px-2 py-1 rounded text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer';
+            ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition cursor-pointer'
+            : 'px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-white/5 transition cursor-pointer';
           return `<button type="button" data-ot-format="${key}" class="${cls}">${FORMATS[key].short}</button>`;
         })
         .join('');
@@ -661,65 +752,79 @@
       const leftWon = winner === ot.left;
       const rightWon = winner === ot.right;
       const winnerBadge = winner
-        ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">🏆 우승: ${escapeHtml(teamLabel(winner))}</span>`
-        : `<span class="text-xs text-slate-500">진행 전 / 중</span>`;
+        ? `<span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">👑 우승: ${escapeHtml(teamLabel(winner))}</span>`
+        : `<span class="text-xs text-slate-500">대기 / 진행 중</span>`;
 
       container.innerHTML = `
-        <div class="bg-[#131926] border border-amber-500/40 rounded-xl p-4 space-y-3 shadow-lg shadow-amber-950/20">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-800">
+        <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-2xl shadow-amber-950/30 border border-amber-400/40 border-l-4 border-l-amber-400">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-white/10">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-bold px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+              <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-400/40">
                 🔥 연장전
               </span>
-              <span class="text-sm font-semibold text-white">${escapeHtml(ot.game)}</span>
+              <span class="text-sm font-bold text-white">${escapeHtml(ot.game)}</span>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <div class="inline-flex flex-wrap items-center gap-1 bg-[#0d121c] border border-slate-800 rounded-lg p-1">
+              <div class="inline-flex flex-wrap items-center gap-1 bg-black/35 border border-white/10 rounded-xl p-1">
                 ${formatButtons}
               </div>
-              <button type="button" data-ot-remove="true" class="px-2 py-1 rounded text-xs text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition cursor-pointer">
+              <button type="button" data-ot-remove="true" class="px-2.5 py-1 rounded-lg text-xs text-slate-400 hover:text-rose-400 hover:bg-white/5 transition cursor-pointer">
                 삭제
               </button>
             </div>
           </div>
 
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-[#0d121c] border border-slate-800">
-            <div class="flex items-center gap-2 text-xs text-amber-300 shrink-0 font-semibold">
-              결승전
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl glass-inner border-amber-400/20">
+            <div class="flex items-center gap-2 text-xs text-amber-300 shrink-0 font-bold">
+              <span class="bg-amber-500/15 px-2 py-0.5 rounded-md border border-amber-400/30">결승전</span>
             </div>
 
             <div class="flex items-center justify-between sm:justify-center gap-2 sm:gap-4 flex-1 min-w-0">
-              <div class="flex items-center gap-2 min-w-0 flex-1 justify-end">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1 justify-end">
                 <span class="text-sm truncate ${leftWon ? 'font-bold text-amber-300' : 'font-medium text-slate-200'}">${escapeHtml(teamLabel(ot.left))}</span>
-                <div class="flex items-center gap-1 shrink-0">
+                <div class="flex items-center gap-1 shrink-0 bg-black/40 p-1 rounded-xl border border-white/10">
                   <button type="button" data-ot-action="dec" data-side="left"
-                    class="w-7 h-7 rounded-md bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold hover:bg-slate-700 transition cursor-pointer">−</button>
-                  <span class="w-7 text-center text-base font-bold tabular-nums text-white">${ot.leftScore}</span>
+                    class="w-7 h-7 rounded-lg bg-white/5 text-slate-200 text-xs font-bold hover:bg-white/15 active:scale-95 transition cursor-pointer">−</button>
+                  <span class="w-7 text-center text-base font-extrabold tabular-nums text-white">${ot.leftScore}</span>
                   <button type="button" data-ot-action="inc" data-side="left"
-                    class="w-7 h-7 rounded-md bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold hover:bg-slate-700 transition cursor-pointer">+</button>
+                    class="w-7 h-7 rounded-lg bg-white/5 text-slate-200 text-xs font-bold hover:bg-white/15 active:scale-95 transition cursor-pointer">+</button>
                 </div>
               </div>
 
-              <span class="text-xs font-bold text-slate-500 shrink-0">:</span>
+              <span class="text-xs font-extrabold text-slate-600 shrink-0">VS</span>
 
-              <div class="flex items-center gap-2 min-w-0 flex-1 justify-start">
-                <div class="flex items-center gap-1 shrink-0">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1 justify-start">
+                <div class="flex items-center gap-1 shrink-0 bg-black/40 p-1 rounded-xl border border-white/10">
                   <button type="button" data-ot-action="dec" data-side="right"
-                    class="w-7 h-7 rounded-md bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold hover:bg-slate-700 transition cursor-pointer">−</button>
-                  <span class="w-7 text-center text-base font-bold tabular-nums text-white">${ot.rightScore}</span>
+                    class="w-7 h-7 rounded-lg bg-white/5 text-slate-200 text-xs font-bold hover:bg-white/15 active:scale-95 transition cursor-pointer">−</button>
+                  <span class="w-7 text-center text-base font-extrabold tabular-nums text-white">${ot.rightScore}</span>
                   <button type="button" data-ot-action="inc" data-side="right"
-                    class="w-7 h-7 rounded-md bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold hover:bg-slate-700 transition cursor-pointer">+</button>
+                    class="w-7 h-7 rounded-lg bg-white/5 text-slate-200 text-xs font-bold hover:bg-white/15 active:scale-95 transition cursor-pointer">+</button>
                 </div>
                 <span class="text-sm truncate ${rightWon ? 'font-bold text-amber-300' : 'font-medium text-slate-200'}">${escapeHtml(teamLabel(ot.right))}</span>
               </div>
             </div>
 
-            <div class="sm:w-32 flex justify-end shrink-0">
+            <div class="sm:w-36 flex justify-end shrink-0">
               ${winnerBadge}
             </div>
           </div>
         </div>
       `;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function syncInputsFromState() {
+      document.getElementById('teamNameA').value = state.teams.A;
+      document.getElementById('teamNameB').value = state.teams.B;
+      document.getElementById('teamNameC').value = state.teams.C;
     }
 
     function renderAll() {
@@ -762,7 +867,7 @@
       }
 
       return `🏆 [크리스마스 이브 3vs3 풀리그 실시간 점수판] 🏆
-(승리 +3점 / 패배 0점 | 동률 시 라운드 득실차 우선)
+(승리 +3점 / 패배 0점 | 원정 우세 가산점 +1점 | 동률 시 라운드 득실차 우선)
 
 ━━━━━━━━━━━━━━━
 📊 실시간 종합 순위
@@ -848,7 +953,7 @@ ${roundsText}${overtimeText}`;
     });
 
     document.getElementById('resetBtn').addEventListener('click', () => {
-      if (!confirm('모든 팀명, 게임명, 점수를 초기화할까요?')) return;
+      if (!confirm('모든 팀명과 점수를 초기화할까요?')) return;
       state = createDefaultState();
       saveState();
       syncInputsFromState();
@@ -899,7 +1004,7 @@ ${roundsText}${overtimeText}`;
         rouletteCtx.closePath();
         rouletteCtx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
         rouletteCtx.fill();
-        rouletteCtx.strokeStyle = '#0b0f17';
+        rouletteCtx.strokeStyle = '#060913';
         rouletteCtx.lineWidth = 2;
         rouletteCtx.stroke();
 
@@ -908,7 +1013,7 @@ ${roundsText}${overtimeText}`;
         rouletteCtx.rotate(start + arc / 2);
         rouletteCtx.textAlign = 'right';
         rouletteCtx.fillStyle = '#ffffff';
-        rouletteCtx.font = 'bold 13px sans-serif';
+        rouletteCtx.font = 'bold 13px Pretendard, sans-serif';
         const displayLabel = label.length > 9 ? `${label.slice(0, 8)}…` : label;
         rouletteCtx.fillText(displayLabel, radius - 14, 5);
         rouletteCtx.restore();
@@ -916,7 +1021,7 @@ ${roundsText}${overtimeText}`;
 
       rouletteCtx.beginPath();
       rouletteCtx.arc(cx, cy, 18, 0, Math.PI * 2);
-      rouletteCtx.fillStyle = '#131926';
+      rouletteCtx.fillStyle = '#0f172a';
       rouletteCtx.fill();
       rouletteCtx.strokeStyle = '#f59e0b';
       rouletteCtx.lineWidth = 3;
@@ -975,7 +1080,6 @@ ${roundsText}${overtimeText}`;
           isSpinning = false;
           spinRouletteBtn.disabled = false;
           const arc = (Math.PI * 2) / items.length;
-          // Pointer is at top (-PI/2)
           const normalized = (((-Math.PI / 2 - wheelAngle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
           const idx = Math.floor(normalized / arc) % items.length;
           pickedGame = items[idx];
@@ -1031,7 +1135,7 @@ ${roundsText}${overtimeText}`;
       const btn = e.target.closest('button[data-ot-action]');
       if (!btn) return;
       const side = btn.dataset.side;
-      const action = btn.dataset.otAction;
+      const action = btn.dataset.action;
       const key = side === 'left' ? 'leftScore' : 'rightScore';
       const maxScore = getRoundFormat(ot).targetWins;
       if (action === 'inc' && ot[key] < maxScore) {
@@ -1058,8 +1162,9 @@ ${roundsText}${overtimeText}`;
       if (e.target === rulesModal) closeRulesModal();
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !rulesModal.classList.contains('hidden')) {
-        closeRulesModal();
+      if (e.key === 'Escape') {
+        if (!rulesModal.classList.contains('hidden')) closeRulesModal();
+        if (!rouletteModal.classList.contains('hidden')) closeRouletteModal();
       }
     });
 
