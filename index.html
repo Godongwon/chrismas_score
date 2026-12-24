@@ -15,7 +15,7 @@
 
     <!-- Header -->
     <header class="bg-[#131926] border border-slate-800 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-lg shadow-black/30">
-      <div class="space-y-1">
+      <div class="space-y-1 min-w-0">
         <div class="flex items-center gap-2">
           <span class="text-xl" aria-hidden="true">🏆</span>
           <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">크리스마스 이브 3vs3 풀리그 실시간 점수판</h1>
@@ -24,25 +24,25 @@
           승리 +3점 · 원정 우세 가산점 +1점 (타 팀 게임에서 홈팀보다 다승 시) · 동률 시 득실차 우선
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-nowrap items-center gap-2 shrink-0">
         <button
           id="rulesBtn"
           type="button"
-          class="px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 transition cursor-pointer"
+          class="whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 transition cursor-pointer"
         >
           📖 점수규칙
         </button>
         <button
           id="copyTextBtn"
           type="button"
-          class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition cursor-pointer shadow-sm"
+          class="whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition cursor-pointer shadow-sm"
         >
           📋 텍스트 점수판 복사
         </button>
         <button
           id="resetBtn"
           type="button"
-          class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition cursor-pointer"
+          class="whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition cursor-pointer"
         >
           ↺ 초기화
         </button>
