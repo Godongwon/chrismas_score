@@ -127,52 +127,6 @@
       <div id="roundsContainer" class="space-y-4"></div>
     </section>
 
-    <!-- Bonus & Final Results -->
-    <section class="bg-[#131926] border border-slate-800 rounded-xl p-4 space-y-4 shadow-md shadow-black/20">
-      <h2 class="text-sm font-semibold text-slate-100 flex items-center gap-1.5">
-        <span>🔥</span> 번외 & 최종 결과
-      </h2>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div class="space-y-1">
-          <label for="overtimeGame" class="block text-xs text-slate-400">연장전 게임명 (동률 시)</label>
-          <input
-            id="overtimeGame"
-            type="text"
-            placeholder="예: 가위바위보 / 미니게임"
-            class="w-full bg-[#0d121c] border border-slate-800 focus:border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 transition"
-          />
-        </div>
-        <div class="space-y-1">
-          <label for="overtimeResult" class="block text-xs text-slate-400">연장전 결과</label>
-          <input
-            id="overtimeResult"
-            type="text"
-            placeholder="예: A팀 승리"
-            class="w-full bg-[#0d121c] border border-slate-800 focus:border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 transition"
-          />
-        </div>
-        <div class="space-y-1">
-          <label for="finalWinner" class="block text-xs text-slate-400">종합 우승팀 (비워두면 1위 팀 자동 표시)</label>
-          <input
-            id="finalWinner"
-            type="text"
-            placeholder="자동 계산 또는 직접 입력"
-            class="w-full bg-[#0d121c] border border-slate-800 focus:border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 transition"
-          />
-        </div>
-        <div class="space-y-1">
-          <label for="easterEggAward" class="block text-xs text-slate-400">최고의 이스터에그상</label>
-          <input
-            id="easterEggAward"
-            type="text"
-            placeholder="수상자 또는 팀 입력"
-            class="w-full bg-[#0d121c] border border-slate-800 focus:border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 transition"
-          />
-        </div>
-      </div>
-    </section>
-
   </div>
 
   <script>
@@ -444,27 +398,18 @@
 
           return `
             <div class="bg-[#131926] border border-slate-800 rounded-xl p-4 space-y-3 shadow-md shadow-black/20">
-              <div class="flex flex-col gap-2.5 pb-2.5 border-b border-slate-800">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div class="flex items-center gap-2">
-                    <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700">
-                      ${round.id}라운드 · ${round.time}
-                    </span>
-                    <span class="text-xs font-medium text-slate-400">${round.owner}팀 게임</span>
-                  </div>
-                  <input
-                    type="text"
-                    data-round-game="${rIdx}"
-                    value="${escapeAttr(round.game)}"
-                    placeholder="게임명 입력 (예: 발로란트, 롤, 오버워치)"
-                    class="sm:w-64 bg-[#0d121c] border border-slate-800 focus:border-slate-600 rounded-lg px-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 transition"
-                  />
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-800">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700">
+                    ${round.id}라운드 · ${round.time}
+                  </span>
+                  <span class="text-xs font-medium text-slate-400">${round.owner}팀 게임</span>
                 </div>
-                <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <div class="inline-flex flex-wrap items-center gap-1 bg-[#0d121c] border border-slate-800 rounded-lg p-1">
                     ${formatButtons}
                   </div>
-                  <span class="text-xs text-slate-400">${fmt.targetWins === 1 ? '1승 시 승자 판정' : `${fmt.targetWins}승 선취 시 승자 판정`}</span>
+                  <span class="text-xs text-slate-400">${fmt.targetWins === 1 ? '1승 판정' : `${fmt.targetWins}승 선취`}</span>
                 </div>
               </div>
               <div class="space-y-2">
@@ -492,10 +437,6 @@
       document.getElementById('teamNameA').value = state.teams.A;
       document.getElementById('teamNameB').value = state.teams.B;
       document.getElementById('teamNameC').value = state.teams.C;
-      document.getElementById('overtimeGame').value = state.overtimeGame;
-      document.getElementById('overtimeResult').value = state.overtimeResult;
-      document.getElementById('finalWinner').value = state.finalWinner;
-      document.getElementById('easterEggAward').value = state.easterEggAward;
     }
 
     function renderAll() {
@@ -505,9 +446,6 @@
 
     function generateTextScoreboard() {
       const standings = computeStandings();
-      const hasAnyMatch = standings.some((s) => s.wins > 0 || s.losses > 0);
-      const autoWinner = hasAnyMatch ? teamLabel(standings[0].code, true) : '';
-      const winnerText = state.finalWinner.trim() || autoWinner;
 
       const standingsLines = standings
         .map((s) => {
@@ -519,7 +457,6 @@
 
       const roundsText = state.rounds
         .map((r) => {
-          const gameTitle = r.game.trim() || '(게임명 입력)';
           const fmtLabel = getRoundFormat(r).label;
           const matchLines = r.matches
             .map((m, idx) => {
@@ -528,7 +465,7 @@
               return `${idx + 1}경기) ${m.left}팀 [ ${m.leftScore} : ${m.rightScore} ] ${m.right}팀  → 승: ${wText}`;
             })
             .join('\n');
-          return `[${r.id}라운드 - ${r.time}] ${r.owner}팀 게임: ${gameTitle} (${fmtLabel})\n${matchLines}`;
+          return `[${r.id}라운드 - ${r.time}] ${r.owner}팀 게임 (${fmtLabel})\n${matchLines}`;
         })
         .join('\n\n');
 
@@ -544,14 +481,7 @@ ${standingsLines}
 ⚔️ 경기별 기록
 ━━━━━━━━━━━━━━━
 
-${roundsText}
-
-━━━━━━━━━━━━━━━
-🔥 번외 & 최종 결과
-━━━━━━━━━━━━━━━
-• 연장전 (동률 시): ${state.overtimeGame.trim() || '[게임명]'} / 결과: ${state.overtimeResult.trim()}
-• 종합 우승팀: ${winnerText}
-• 최고의 이스터에그상: ${state.easterEggAward.trim()}`;
+${roundsText}`;
     }
 
     function showToast(msg) {
@@ -567,13 +497,6 @@ ${roundsText}
         state.teams[code] = e.target.value;
         saveState();
         renderAll();
-      });
-    });
-
-    ['overtimeGame', 'overtimeResult', 'finalWinner', 'easterEggAward'].forEach((id) => {
-      document.getElementById(id).addEventListener('input', (e) => {
-        state[id] = e.target.value;
-        saveState();
       });
     });
 
@@ -614,14 +537,6 @@ ${roundsText}
 
       saveState();
       renderAll();
-    });
-
-    document.getElementById('roundsContainer').addEventListener('input', (e) => {
-      const input = e.target.closest('input[data-round-game]');
-      if (!input) return;
-      const rIdx = Number(input.dataset.roundGame);
-      state.rounds[rIdx].game = input.value;
-      saveState();
     });
 
     document.getElementById('copyTextBtn').addEventListener('click', async () => {
