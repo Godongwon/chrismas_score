@@ -231,8 +231,8 @@
             <span class="text-xs text-slate-400">라운드별 목표 승수 도달 시 승자 자동 판정</span>
           </div>
 
-          <div id="roundsContainer" class="space-y-4"></div>
           <div id="overtimeContainer"></div>
+          <div id="roundsContainer" class="space-y-4"></div>
         </section>
       </div>
 
@@ -643,12 +643,23 @@
         .join('');
     }
 
+    function isRoundCompleted(round) {
+      return round.matches.every((m) => getMatchWinner(m, round) !== null);
+    }
+
     function renderRounds() {
       const container = document.getElementById('roundsContainer');
       const formatKeys = ['bo3', 'bo5', 'bo7', 'bo1'];
 
-      container.innerHTML = state.rounds
-        .map((round, rIdx) => {
+      const orderedRounds = state.rounds
+        .map((round, rIdx) => ({ round, rIdx, completed: isRoundCompleted(round) }))
+        .sort((a, b) => {
+          if (a.completed !== b.completed) return a.completed ? 1 : -1;
+          return a.rIdx - b.rIdx;
+        });
+
+      container.innerHTML = orderedRounds
+        .map(({ round, rIdx, completed }) => {
           const fmt = getRoundFormat(round);
           const ownerTheme = TEAM_THEME[round.owner];
           const formatButtons = formatKeys
@@ -717,14 +728,20 @@
             ? `<span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30">⭐ 원정 가산점: ${bonusTeams.map((c) => `${escapeHtml(teamLabel(c))} +1`).join(', ')}</span>`
             : '';
 
+          const completedBadgeHtml = completed
+            ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">✅ 완료</span>`
+            : '';
+          const cardOpacity = completed ? 'opacity-75 hover:opacity-100 transition-opacity' : '';
+
           return `
-            <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-xl shadow-black/25 border-l-4 ${ownerTheme.border}">
+            <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-xl shadow-black/25 border-l-4 ${ownerTheme.border} ${cardOpacity}">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-white/10">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white/5 text-white border border-white/10">
                     ${round.id}라운드 · ${round.time}
                   </span>
                   <span class="text-xs font-bold px-2 py-0.5 rounded-md border ${ownerTheme.badge}">${round.owner}팀 게임</span>
+                  ${completedBadgeHtml}
                   ${bonusBadgeHtml}
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
