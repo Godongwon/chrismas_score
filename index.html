@@ -143,6 +143,12 @@
             <div id="teamCountBtns" class="grid grid-cols-7 gap-1.5"></div>
           </div>
 
+          <!-- Team Names -->
+          <div class="space-y-2">
+            <label class="block text-xs font-bold text-slate-200">팀 이름 설정</label>
+            <div id="settingTeamNames" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-0.5"></div>
+          </div>
+
           <!-- Round Count -->
           <div class="space-y-2">
             <div class="flex items-center justify-between">
@@ -161,7 +167,7 @@
             <div class="text-slate-400">생성될 경기 요약</div>
             <div id="settingSummaryText" class="text-slate-100 font-semibold"></div>
             <div class="text-[11px] text-amber-300/80 pt-1">
-              ※ 설정을 변경해 적용하면 현재 입력된 경기 점수는 초기화됩니다. (기존 팀명은 유지)
+              ※ 팀 개수·라운드 수 변경 시 경기 점수가 초기화됩니다. (팀 이름만 바꾸면 점수 유지)
             </div>
           </div>
         </div>
@@ -262,9 +268,6 @@
 
       <!-- Left Column -->
       <div class="flex-1 min-w-0 space-y-6 order-2 lg:order-1">
-        <!-- Dynamic Team Name Setup -->
-        <section id="teamsContainer" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></section>
-
         <!-- Rounds & Matches -->
         <section class="space-y-4">
           <div class="flex items-center justify-between gap-2 px-1">
@@ -654,47 +657,10 @@
       return list;
     }
 
-    function renderTeamCards() {
-      const container = document.getElementById('teamsContainer');
-      const n = state.teamCodes.length;
-      container.className =
-        n === 2
-          ? 'grid grid-cols-1 sm:grid-cols-2 gap-3'
-          : n === 4
-          ? 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3'
-          : 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3';
-
-      container.innerHTML = state.teamCodes
-        .map((code) => {
-          const theme = getTeamTheme(code);
-          return `
-            <div class="glass-card rounded-2xl p-3.5 border-t-2 ${theme.top} space-y-2 shadow-lg shadow-black/25">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold px-2 py-0.5 rounded-md border ${theme.badge}">${code}팀</span>
-                <span id="teamMini${code}" class="text-[11px] font-medium text-slate-400 tabular-nums">0승 0패 · 0점</span>
-              </div>
-              <input
-                type="text"
-                data-team-input="${code}"
-                value="${escapeAttr(state.teams[code] || '')}"
-                placeholder="${code}팀 이름 입력"
-                class="w-full bg-black/30 border border-white/10 ${theme.focus} rounded-xl px-3 py-2 text-sm font-medium text-white placeholder:text-slate-500 transition"
-              />
-            </div>
-          `;
-        })
-        .join('');
-    }
-
     function renderStandings() {
       const standings = computeStandings();
       const tbody = document.getElementById('standingsBody');
       const tieAlert = document.getElementById('tieAlert');
-
-      standings.forEach((s) => {
-        const mini = document.getElementById(`teamMini${s.code}`);
-        if (mini) mini.textContent = `${s.wins}승 ${s.losses}패 · ${s.points}점`;
-      });
 
       const hasAnyMatch = standings.some((s) => s.wins > 0 || s.losses > 0);
       const topTied =
@@ -1023,16 +989,6 @@ ${roundsText}${overtimeText}`;
       toast._timer = setTimeout(() => toast.classList.add('hidden'), 2000);
     }
 
-    // Team name input delegation
-    document.getElementById('teamsContainer').addEventListener('input', (e) => {
-      const input = e.target.closest('input[data-team-input]');
-      if (!input) return;
-      const code = input.dataset.teamInput;
-      state.teams[code] = input.value;
-      saveState();
-      renderAll();
-    });
-
     document.getElementById('roundsContainer').addEventListener('click', (e) => {
       const fmtBtn = e.target.closest('button[data-round-format]');
       if (fmtBtn) {
@@ -1092,7 +1048,6 @@ ${roundsText}${overtimeText}`;
       if (!confirm('모든 팀명과 점수를 초기화할까요?')) return;
       state = createState(state.teamCodes.length, state.rounds.length);
       saveState();
-      renderTeamCards();
       renderAll();
       showToast('점수판이 초기화되었습니다.');
     });
@@ -1101,6 +1056,29 @@ ${roundsText}${overtimeText}`;
     const settingsModal = document.getElementById('settingsModal');
     let draftTeamCount = state.teamCodes.length;
     let draftRoundCount = state.rounds.length;
+    let draftTeamNames = {};
+
+    function renderSettingsTeamInputs() {
+      const codes = ALL_CODES.slice(0, draftTeamCount);
+      document.getElementById('settingTeamNames').innerHTML = codes
+        .map((code) => {
+          const theme = getTeamTheme(code);
+          const val = draftTeamNames[code] || '';
+          return `
+            <div class="flex items-center gap-2 bg-black/35 border border-white/10 rounded-xl px-2.5 py-1.5">
+              <span class="text-[11px] font-bold px-1.5 py-0.5 rounded border ${theme.badge} shrink-0">${code}팀</span>
+              <input
+                type="text"
+                data-draft-team="${code}"
+                value="${escapeAttr(val)}"
+                placeholder="${code}팀 이름"
+                class="w-full bg-transparent text-xs text-white placeholder:text-slate-500"
+              />
+            </div>
+          `;
+        })
+        .join('');
+    }
 
     function renderSettingsUI() {
       document.getElementById('settingTeamVal').textContent = `${draftTeamCount}팀`;
@@ -1122,11 +1100,13 @@ ${roundsText}${overtimeText}`;
         })
         .join('');
       document.getElementById('teamCountBtns').innerHTML = btns;
+      renderSettingsTeamInputs();
     }
 
     function openSettingsModal() {
       draftTeamCount = state.teamCodes.length;
       draftRoundCount = state.rounds.length;
+      draftTeamNames = { ...state.teams };
       renderSettingsUI();
       settingsModal.classList.remove('hidden');
     }
@@ -1140,6 +1120,12 @@ ${roundsText}${overtimeText}`;
     document.getElementById('cancelSettingsBtn').addEventListener('click', closeSettingsModal);
     settingsModal.addEventListener('click', (e) => {
       if (e.target === settingsModal) closeSettingsModal();
+    });
+
+    document.getElementById('settingTeamNames').addEventListener('input', (e) => {
+      const input = e.target.closest('input[data-draft-team]');
+      if (!input) return;
+      draftTeamNames[input.dataset.draftTeam] = input.value;
     });
 
     document.getElementById('teamCountBtns').addEventListener('click', (e) => {
@@ -1164,15 +1150,19 @@ ${roundsText}${overtimeText}`;
     });
 
     document.getElementById('applySettingsBtn').addEventListener('click', () => {
-      const changed =
+      const structureChanged =
         draftTeamCount !== state.teamCodes.length || draftRoundCount !== state.rounds.length;
-      if (changed) {
-        state = createState(draftTeamCount, draftRoundCount, state.teams);
-        saveState();
-        renderTeamCards();
-        renderAll();
+      if (structureChanged) {
+        state = createState(draftTeamCount, draftRoundCount, draftTeamNames);
         showToast(`${draftTeamCount}팀 · ${draftRoundCount}라운드로 설정되었습니다!`);
+      } else {
+        state.teamCodes.forEach((c) => {
+          state.teams[c] = draftTeamNames[c] || '';
+        });
+        showToast('팀 이름이 적용되었습니다!');
       }
+      saveState();
+      renderAll();
       closeSettingsModal();
     });
 
@@ -1385,7 +1375,6 @@ ${roundsText}${overtimeText}`;
       }
     });
 
-    renderTeamCards();
     renderAll();
   </script>
 </body>
