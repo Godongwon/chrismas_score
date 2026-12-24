@@ -44,7 +44,7 @@
   <!-- Subtle Snowfall Canvas -->
   <canvas id="snowCanvas" class="fixed inset-0 pointer-events-none z-0 opacity-45"></canvas>
 
-  <div class="relative z-10 max-w-4xl mx-auto px-4 py-6 sm:py-8 space-y-6">
+  <div class="relative z-10 max-w-6xl mx-auto px-4 py-6 sm:py-8 space-y-6">
 
     <!-- Header -->
     <header class="glass-card rounded-2xl overflow-hidden shadow-2xl shadow-black/40">
@@ -172,94 +172,103 @@
       </div>
     </div>
 
-    <!-- Team Name Setup -->
-    <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-      <div class="glass-card rounded-2xl p-3.5 border-t-2 border-t-rose-500/80 space-y-2 shadow-lg shadow-black/25">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30">A팀</span>
-          <span id="teamMiniA" class="text-[11px] font-medium text-slate-400 tabular-nums">0승 0패 · 0점</span>
-        </div>
-        <input
-          id="teamNameA"
-          type="text"
-          placeholder="A팀 이름 입력"
-          class="w-full bg-black/30 border border-white/10 focus:border-rose-400/60 rounded-xl px-3 py-2 text-sm font-medium text-white placeholder:text-slate-500 transition"
-        />
+    <!-- Main 2-Column Layout (Left: Teams + Rounds, Right: Sticky Standings) -->
+    <div class="flex flex-col lg:flex-row lg:items-start gap-6">
+
+      <!-- Left Column -->
+      <div class="flex-1 min-w-0 space-y-6 order-2 lg:order-1">
+        <!-- Team Name Setup -->
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="glass-card rounded-2xl p-3.5 border-t-2 border-t-rose-500/80 space-y-2 shadow-lg shadow-black/25">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30">A팀</span>
+              <span id="teamMiniA" class="text-[11px] font-medium text-slate-400 tabular-nums">0승 0패 · 0점</span>
+            </div>
+            <input
+              id="teamNameA"
+              type="text"
+              placeholder="A팀 이름 입력"
+              class="w-full bg-black/30 border border-white/10 focus:border-rose-400/60 rounded-xl px-3 py-2 text-sm font-medium text-white placeholder:text-slate-500 transition"
+            />
+          </div>
+
+          <div class="glass-card rounded-2xl p-3.5 border-t-2 border-t-emerald-500/80 space-y-2 shadow-lg shadow-black/25">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">B팀</span>
+              <span id="teamMiniB" class="text-[11px] font-medium text-slate-400 tabular-nums">0승 0패 · 0점</span>
+            </div>
+            <input
+              id="teamNameB"
+              type="text"
+              placeholder="B팀 이름 입력"
+              class="w-full bg-black/30 border border-white/10 focus:border-emerald-400/60 rounded-xl px-3 py-2 text-sm font-medium text-white placeholder:text-slate-500 transition"
+            />
+          </div>
+
+          <div class="glass-card rounded-2xl p-3.5 border-t-2 border-t-amber-500/80 space-y-2 shadow-lg shadow-black/25">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30">C팀</span>
+              <span id="teamMiniC" class="text-[11px] font-medium text-slate-400 tabular-nums">0승 0패 · 0점</span>
+            </div>
+            <input
+              id="teamNameC"
+              type="text"
+              placeholder="C팀 이름 입력"
+              class="w-full bg-black/30 border border-white/10 focus:border-amber-400/60 rounded-xl px-3 py-2 text-sm font-medium text-white placeholder:text-slate-500 transition"
+            />
+          </div>
+        </section>
+
+        <!-- Rounds & Matches -->
+        <section class="space-y-4">
+          <div class="flex items-center justify-between gap-2 px-1">
+            <h2 class="text-sm font-bold text-white flex items-center gap-2 tracking-tight">
+              <span>⚔️</span> 경기별 기록
+            </h2>
+            <span class="text-xs text-slate-400">라운드별 목표 승수 도달 시 승자 자동 판정</span>
+          </div>
+
+          <div id="roundsContainer" class="space-y-4"></div>
+          <div id="overtimeContainer"></div>
+        </section>
       </div>
 
-      <div class="glass-card rounded-2xl p-3.5 border-t-2 border-t-emerald-500/80 space-y-2 shadow-lg shadow-black/25">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">B팀</span>
-          <span id="teamMiniB" class="text-[11px] font-medium text-slate-400 tabular-nums">0승 0패 · 0점</span>
-        </div>
-        <input
-          id="teamNameB"
-          type="text"
-          placeholder="B팀 이름 입력"
-          class="w-full bg-black/30 border border-white/10 focus:border-emerald-400/60 rounded-xl px-3 py-2 text-sm font-medium text-white placeholder:text-slate-500 transition"
-        />
-      </div>
+      <!-- Right Column: Sticky Live Standings -->
+      <aside class="w-full lg:w-[390px] shrink-0 order-1 lg:order-2 lg:sticky lg:top-6">
+        <section class="glass-card rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl shadow-black/35">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-white flex items-center gap-2 tracking-tight">
+              <span>📊</span> 실시간 종합 순위
+            </h2>
+            <button
+              id="tieAlert"
+              type="button"
+              class="hidden animate-tie-glow text-xs font-bold px-3 py-1.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/50 hover:bg-amber-500/30 transition cursor-pointer"
+            >
+              ⚠️ 1위 동률 — 룰렛 🎡
+            </button>
+          </div>
 
-      <div class="glass-card rounded-2xl p-3.5 border-t-2 border-t-amber-500/80 space-y-2 shadow-lg shadow-black/25">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30">C팀</span>
-          <span id="teamMiniC" class="text-[11px] font-medium text-slate-400 tabular-nums">0승 0패 · 0점</span>
-        </div>
-        <input
-          id="teamNameC"
-          type="text"
-          placeholder="C팀 이름 입력"
-          class="w-full bg-black/30 border border-white/10 focus:border-amber-400/60 rounded-xl px-3 py-2 text-sm font-medium text-white placeholder:text-slate-500 transition"
-        />
-      </div>
-    </section>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="border-b border-white/10 text-[11px] uppercase tracking-wider text-slate-400">
+                  <th class="py-2 px-1 font-semibold w-10 text-center">순위</th>
+                  <th class="py-2 px-2 font-semibold">팀</th>
+                  <th class="py-2 px-1.5 font-semibold text-center">전적</th>
+                  <th class="py-2 px-1 font-semibold text-center">가산</th>
+                  <th class="py-2 px-1.5 font-semibold text-center">승점</th>
+                  <th class="py-2 px-1.5 font-semibold text-center">득실</th>
+                </tr>
+              </thead>
+              <tbody id="standingsBody" class="divide-y divide-white/5 tabular-nums">
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </aside>
 
-    <!-- Live Standings -->
-    <section class="glass-card rounded-2xl p-5 space-y-4 shadow-xl shadow-black/30">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-sm font-bold text-white flex items-center gap-2 tracking-tight">
-          <span>📊</span> 실시간 종합 순위
-        </h2>
-        <button
-          id="tieAlert"
-          type="button"
-          class="hidden animate-tie-glow text-xs font-bold px-3.5 py-1.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/50 hover:bg-amber-500/30 transition cursor-pointer"
-        >
-          ⚠️ 1위 동률 발생 — 연장전 룰렛 돌리기 🎡
-        </button>
-      </div>
-
-      <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse text-sm">
-          <thead>
-            <tr class="border-b border-white/10 text-[11px] uppercase tracking-wider text-slate-400">
-              <th class="py-2.5 px-2 font-semibold w-14 text-center">순위</th>
-              <th class="py-2.5 px-3 font-semibold">팀</th>
-              <th class="py-2.5 px-2 font-semibold text-center">전적</th>
-              <th class="py-2.5 px-2 font-semibold text-center">가산점</th>
-              <th class="py-2.5 px-2 font-semibold text-center">총 승점</th>
-              <th class="py-2.5 px-2 font-semibold text-center">득실차</th>
-              <th class="py-2.5 px-2 font-semibold text-center">득 / 실</th>
-            </tr>
-          </thead>
-          <tbody id="standingsBody" class="divide-y divide-white/5 tabular-nums">
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Rounds & Matches -->
-    <section class="space-y-4">
-      <div class="flex items-center justify-between gap-2 px-1">
-        <h2 class="text-sm font-bold text-white flex items-center gap-2 tracking-tight">
-          <span>⚔️</span> 경기별 기록
-        </h2>
-        <span class="text-xs text-slate-400">라운드별 목표 승수 도달 시 승자 자동 판정</span>
-      </div>
-
-      <div id="roundsContainer" class="space-y-4"></div>
-      <div id="overtimeContainer"></div>
-    </section>
+    </div>
 
     <!-- Overtime Roulette Modal -->
     <div
@@ -611,18 +620,20 @@
               : `<span class="text-slate-600 text-xs">-</span>`;
           return `
             <tr class="${rowBg} transition">
-              <td class="py-3 px-2 text-center text-base">${badge}</td>
-              <td class="py-3 px-3 font-semibold text-white">
-                <div class="flex items-center gap-2">
+              <td class="py-3 px-1 text-center text-sm">${badge}</td>
+              <td class="py-3 px-2 font-semibold text-white">
+                <div class="flex items-center gap-1.5 min-w-0">
                   <span class="w-2 h-2 rounded-full ${TEAM_THEME[s.code].dot} shrink-0"></span>
-                  <span>${escapeHtml(teamLabel(s.code, true))}</span>
+                  <span class="truncate">${escapeHtml(teamLabel(s.code, true))}</span>
                 </div>
               </td>
-              <td class="py-3 px-2 text-center text-slate-300 font-medium">${s.wins}승 ${s.losses}패</td>
-              <td class="py-3 px-2 text-center">${bonusHtml}</td>
-              <td class="py-3 px-2 text-center font-extrabold text-amber-400 text-base">${s.points}점</td>
-              <td class="py-3 px-2 text-center ${diffClass}">${diffStr}</td>
-              <td class="py-3 px-2 text-center text-xs text-slate-400">${s.gf} / ${s.ga}</td>
+              <td class="py-3 px-1.5 text-center text-slate-300 font-medium whitespace-nowrap">${s.wins}승 ${s.losses}패</td>
+              <td class="py-3 px-1 text-center">${bonusHtml}</td>
+              <td class="py-3 px-1.5 text-center font-extrabold text-amber-400 whitespace-nowrap">${s.points}점</td>
+              <td class="py-3 px-1.5 text-center whitespace-nowrap">
+                <div class="${diffClass}">${diffStr}</div>
+                <div class="text-[10px] text-slate-500">${s.gf}/${s.ga}</div>
+              </td>
             </tr>
           `;
         })
