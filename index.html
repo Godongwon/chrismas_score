@@ -436,7 +436,12 @@
       bo5: { label: '5판 3선승제', short: '5판 3선', targetWins: 3 },
       bo7: { label: '7판 4선승제', short: '7판 4선', targetWins: 4 },
       bo1: { label: '한판승부', short: '한판승부', targetWins: 1 },
+      ffa: { label: '전원 생존전', short: '1팀 생존', targetWins: 1 },
     };
+
+    function getFfaLabel() {
+      return `${state.teamCodes.length}팀 중 1팀 승`;
+    }
 
     const TEAM_PALETTE = [
       { dot: 'bg-rose-400', badge: 'bg-rose-500/20 text-rose-300 border-rose-500/30', border: 'border-l-rose-500/70', top: 'border-t-rose-500/80', focus: 'focus:border-rose-400/60' },
@@ -493,6 +498,7 @@
           time: `${String(hour % 24).padStart(2, '0')}:00`,
           owner: codes[idx % codes.length],
           format: 'bo3',
+          ffaWinner: null,
           matches: generateMatchesForTeams(codes, id),
         };
       });
@@ -552,6 +558,10 @@
     }
 
     function getRoundBonusTeams(round) {
+      if (round.format === 'ffa') {
+        if (!round.ffaWinner || round.ffaWinner === round.owner) return [];
+        return [round.ffaWinner];
+      }
       const roundWins = {};
       state.teamCodes.forEach((c) => (roundWins[c] = 0));
       let decidedCount = 0;
@@ -579,28 +589,44 @@
       let totalMatches = 0;
 
       for (const round of state.rounds) {
-        for (const m of round.matches) {
+        if (round.format === 'ffa') {
           totalMatches += 1;
-          if (stats[m.left]) {
-            stats[m.left].gf += m.leftScore;
-            stats[m.left].ga += m.rightScore;
+          if (round.ffaWinner && stats[round.ffaWinner]) {
+            completedMatches += 1;
+            stats[round.ffaWinner].wins += 1;
+            stats[round.ffaWinner].basePoints += 3;
+            stats[round.ffaWinner].gf += 1;
+            state.teamCodes.forEach((c) => {
+              if (c !== round.ffaWinner && stats[c]) {
+                stats[c].losses += 1;
+                stats[c].ga += 1;
+              }
+            });
           }
-          if (stats[m.right]) {
-            stats[m.right].gf += m.rightScore;
-            stats[m.right].ga += m.leftScore;
-          }
+        } else {
+          for (const m of round.matches) {
+            totalMatches += 1;
+            if (stats[m.left]) {
+              stats[m.left].gf += m.leftScore;
+              stats[m.left].ga += m.rightScore;
+            }
+            if (stats[m.right]) {
+              stats[m.right].gf += m.rightScore;
+              stats[m.right].ga += m.leftScore;
+            }
 
-          const winner = getMatchWinner(m, round);
-          if (winner === m.left && stats[m.left] && stats[m.right]) {
-            stats[m.left].wins += 1;
-            stats[m.left].basePoints += 3;
-            stats[m.right].losses += 1;
-            completedMatches += 1;
-          } else if (winner === m.right && stats[m.left] && stats[m.right]) {
-            stats[m.right].wins += 1;
-            stats[m.right].basePoints += 3;
-            stats[m.left].losses += 1;
-            completedMatches += 1;
+            const winner = getMatchWinner(m, round);
+            if (winner === m.left && stats[m.left] && stats[m.right]) {
+              stats[m.left].wins += 1;
+              stats[m.left].basePoints += 3;
+              stats[m.right].losses += 1;
+              completedMatches += 1;
+            } else if (winner === m.right && stats[m.left] && stats[m.right]) {
+              stats[m.right].wins += 1;
+              stats[m.right].basePoints += 3;
+              stats[m.left].losses += 1;
+              completedMatches += 1;
+            }
           }
         }
 
@@ -713,12 +739,13 @@
     }
 
     function isRoundCompleted(round) {
+      if (round.format === 'ffa') return Boolean(round.ffaWinner);
       return round.matches.every((m) => getMatchWinner(m, round) !== null);
     }
 
     function renderRounds() {
       const container = document.getElementById('roundsContainer');
-      const formatKeys = ['bo3', 'bo5', 'bo7', 'bo1'];
+      const formatKeys = ['bo3', 'bo5', 'bo7', 'bo1', 'ffa'];
 
       const orderedRounds = state.rounds
         .map((round, rIdx) => ({ round, rIdx, completed: isRoundCompleted(round) }))
@@ -737,60 +764,102 @@
               const cls = active
                 ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition cursor-pointer'
                 : 'px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-white/5 transition cursor-pointer';
-              return `<button type="button" data-round-format="${key}" data-r="${rIdx}" class="${cls}">${FORMATS[key].short}</button>`;
+              const text = key === 'ffa' ? getFfaLabel() : FORMATS[key].short;
+              return `<button type="button" data-round-format="${key}" data-r="${rIdx}" class="${cls}">${text}</button>`;
             })
             .join('');
 
-          const matchesHtml = round.matches
-            .map((m, mIdx) => {
-              const winner = getMatchWinner(m, round);
-              const leftWon = winner === m.left;
-              const rightWon = winner === m.right;
-              const winnerBadge = winner
-                ? `<span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">🏆 ${escapeHtml(teamLabel(winner))}</span>`
-                : `<span class="text-xs text-slate-500">대기 / 진행 중</span>`;
+          let bodyHtml = '';
+          if (round.format === 'ffa') {
+            const teamBtns = state.teamCodes
+              .map((code) => {
+                const t = getTeamTheme(code);
+                const selected = round.ffaWinner === code;
+                const btnCls = selected
+                  ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200 ring-1 ring-emerald-400/40 shadow-lg shadow-emerald-950/40'
+                  : 'bg-black/35 border-white/10 text-slate-200 hover:bg-white/10 hover:border-white/20';
+                return `
+                  <button
+                    type="button"
+                    data-ffa-win="${code}"
+                    data-r="${rIdx}"
+                    class="flex items-center justify-center gap-2 px-3 py-3 rounded-xl border text-sm font-bold transition cursor-pointer ${btnCls}"
+                  >
+                    <span class="w-2.5 h-2.5 rounded-full ${t.dot} shrink-0"></span>
+                    <span class="truncate">${escapeHtml(teamLabel(code))}</span>
+                    ${selected ? '<span class="text-xs">👑</span>' : ''}
+                  </button>
+                `;
+              })
+              .join('');
 
-              const rowBorder = winner ? 'border-emerald-500/25 bg-emerald-500/[0.03]' : 'border-white/5';
+            const ffaStatus = round.ffaWinner
+              ? `<span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">🏆 생존 우승: ${escapeHtml(teamLabel(round.ffaWinner))}</span>`
+              : `<span class="text-xs text-slate-400">살아남은 1팀을 선택하세요</span>`;
 
-              return `
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl glass-inner ${rowBorder} transition">
-                  <div class="flex items-center gap-2 text-xs text-slate-400 shrink-0">
-                    <span class="font-bold text-slate-300 bg-white/5 px-2 py-0.5 rounded-md">${mIdx + 1}경기</span>
-                  </div>
-
-                  <div class="flex items-center justify-between sm:justify-center gap-2 sm:gap-4 flex-1 min-w-0">
-                    <div class="flex items-center gap-2.5 min-w-0 flex-1 justify-end">
-                      <span class="text-sm truncate ${leftWon ? 'font-bold text-emerald-300' : 'font-medium text-slate-200'}">${escapeHtml(teamLabel(m.left))}</span>
-                      <div class="flex items-center gap-1 shrink-0 bg-black/40 p-1 rounded-xl border border-white/10">
-                        <button type="button" data-action="dec" data-r="${rIdx}" data-m="${mIdx}" data-side="left"
-                          class="w-7 h-7 rounded-lg bg-white/5 text-slate-200 text-xs font-bold hover:bg-white/15 active:scale-95 transition cursor-pointer">−</button>
-                        <span class="w-7 text-center text-base font-extrabold tabular-nums text-white">${m.leftScore}</span>
-                        <button type="button" data-action="inc" data-r="${rIdx}" data-m="${mIdx}" data-side="left"
-                          class="w-7 h-7 rounded-lg bg-white/5 text-slate-200 text-xs font-bold hover:bg-white/15 active:scale-95 transition cursor-pointer">+</button>
-                      </div>
-                    </div>
-
-                    <span class="text-xs font-extrabold text-slate-600 shrink-0">VS</span>
-
-                    <div class="flex items-center gap-2.5 min-w-0 flex-1 justify-start">
-                      <div class="flex items-center gap-1 shrink-0 bg-black/40 p-1 rounded-xl border border-white/10">
-                        <button type="button" data-action="dec" data-r="${rIdx}" data-m="${mIdx}" data-side="right"
-                          class="w-7 h-7 rounded-lg bg-white/5 text-slate-200 text-xs font-bold hover:bg-white/15 active:scale-95 transition cursor-pointer">−</button>
-                        <span class="w-7 text-center text-base font-extrabold tabular-nums text-white">${m.rightScore}</span>
-                        <button type="button" data-action="inc" data-r="${rIdx}" data-m="${mIdx}" data-side="right"
-                          class="w-7 h-7 rounded-lg bg-white/5 text-slate-200 text-xs font-bold hover:bg-white/15 active:scale-95 transition cursor-pointer">+</button>
-                      </div>
-                      <span class="text-sm truncate ${rightWon ? 'font-bold text-emerald-300' : 'font-medium text-slate-200'}">${escapeHtml(teamLabel(m.right))}</span>
-                    </div>
-                  </div>
-
-                  <div class="sm:w-36 flex justify-end shrink-0">
-                    ${winnerBadge}
-                  </div>
+            bodyHtml = `
+              <div class="p-4 rounded-xl glass-inner ${round.ffaWinner ? 'border-emerald-500/25 bg-emerald-500/[0.03]' : 'border-white/5'} space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-slate-300">🔥 전원 동시 진행 · 최후의 1팀 선택</span>
+                  ${ffaStatus}
                 </div>
-              `;
-            })
-            .join('');
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  ${teamBtns}
+                </div>
+              </div>
+            `;
+          } else {
+            bodyHtml = round.matches
+              .map((m, mIdx) => {
+                const winner = getMatchWinner(m, round);
+                const leftWon = winner === m.left;
+                const rightWon = winner === m.right;
+                const winnerBadge = winner
+                  ? `<span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">🏆 ${escapeHtml(teamLabel(winner))}</span>`
+                  : `<span class="text-xs text-slate-500">대기 / 진행 중</span>`;
+
+                const rowBorder = winner ? 'border-emerald-500/25 bg-emerald-500/[0.03]' : 'border-white/5';
+
+                return `
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl glass-inner ${rowBorder} transition">
+                    <div class="flex items-center gap-2 text-xs text-slate-400 shrink-0">
+                      <span class="font-bold text-slate-300 bg-white/5 px-2 py-0.5 rounded-md">${mIdx + 1}경기</span>
+                    </div>
+
+                    <div class="flex items-center justify-between sm:justify-center gap-2 sm:gap-4 flex-1 min-w-0">
+                      <div class="flex items-center gap-2.5 min-w-0 flex-1 justify-end">
+                        <span class="text-sm truncate ${leftWon ? 'font-bold text-emerald-300' : 'font-medium text-slate-200'}">${escapeHtml(teamLabel(m.left))}</span>
+                        <div class="flex items-center gap-1 shrink-0 bg-black/40 p-1 rounded-xl border border-white/10">
+                          <button type="button" data-action="dec" data-r="${rIdx}" data-m="${mIdx}" data-side="left"
+                            class="w-7 h-7 rounded-lg bg-white/5 text-slate-200 text-xs font-bold hover:bg-white/15 active:scale-95 transition cursor-pointer">−</button>
+                          <span class="w-7 text-center text-base font-extrabold tabular-nums text-white">${m.leftScore}</span>
+                          <button type="button" data-action="inc" data-r="${rIdx}" data-m="${mIdx}" data-side="left"
+                            class="w-7 h-7 rounded-lg bg-white/5 text-slate-200 text-xs font-bold hover:bg-white/15 active:scale-95 transition cursor-pointer">+</button>
+                        </div>
+                      </div>
+
+                      <span class="text-xs font-extrabold text-slate-600 shrink-0">VS</span>
+
+                      <div class="flex items-center gap-2.5 min-w-0 flex-1 justify-start">
+                        <div class="flex items-center gap-1 shrink-0 bg-black/40 p-1 rounded-xl border border-white/10">
+                          <button type="button" data-action="dec" data-r="${rIdx}" data-m="${mIdx}" data-side="right"
+                            class="w-7 h-7 rounded-lg bg-white/5 text-slate-200 text-xs font-bold hover:bg-white/15 active:scale-95 transition cursor-pointer">−</button>
+                          <span class="w-7 text-center text-base font-extrabold tabular-nums text-white">${m.rightScore}</span>
+                          <button type="button" data-action="inc" data-r="${rIdx}" data-m="${mIdx}" data-side="right"
+                            class="w-7 h-7 rounded-lg bg-white/5 text-slate-200 text-xs font-bold hover:bg-white/15 active:scale-95 transition cursor-pointer">+</button>
+                        </div>
+                        <span class="text-sm truncate ${rightWon ? 'font-bold text-emerald-300' : 'font-medium text-slate-200'}">${escapeHtml(teamLabel(m.right))}</span>
+                      </div>
+                    </div>
+
+                    <div class="sm:w-36 flex justify-end shrink-0">
+                      ${winnerBadge}
+                    </div>
+                  </div>
+                `;
+              })
+              .join('');
+          }
 
           const bonusTeams = getRoundBonusTeams(round);
           const bonusBadgeHtml = bonusTeams.length
@@ -817,11 +886,11 @@
                   <div class="inline-flex flex-wrap items-center gap-1 bg-black/35 border border-white/10 rounded-xl p-1">
                     ${formatButtons}
                   </div>
-                  <span class="text-[11px] text-slate-400 font-medium">${fmt.targetWins === 1 ? '1승 판정' : `${fmt.targetWins}승 선취`}</span>
+                  <span class="text-[11px] text-slate-400 font-medium">${round.format === 'ffa' ? '1팀 생존' : fmt.targetWins === 1 ? '1승 판정' : `${fmt.targetWins}승 선취`}</span>
                 </div>
               </div>
               <div class="space-y-2.5">
-                ${matchesHtml}
+                ${bodyHtml}
               </div>
             </div>
           `;
@@ -947,6 +1016,10 @@
 
       const roundsText = state.rounds
         .map((r) => {
+          if (r.format === 'ffa') {
+            const wText = r.ffaWinner ? `${r.ffaWinner}팀` : '';
+            return `[${r.id}라운드 - ${r.time}] ${r.owner}팀 게임 (${getFfaLabel()})\n생존전 → 승: ${wText}`;
+          }
           const fmtLabel = getRoundFormat(r).label;
           const matchLines = r.matches
             .map((m, idx) => {
@@ -990,6 +1063,17 @@ ${roundsText}${overtimeText}`;
     }
 
     document.getElementById('roundsContainer').addEventListener('click', (e) => {
+      const ffaBtn = e.target.closest('button[data-ffa-win]');
+      if (ffaBtn) {
+        const rIdx = Number(ffaBtn.dataset.r);
+        const code = ffaBtn.dataset.ffaWin;
+        const round = state.rounds[rIdx];
+        round.ffaWinner = round.ffaWinner === code ? null : code;
+        saveState();
+        renderAll();
+        return;
+      }
+
       const fmtBtn = e.target.closest('button[data-round-format]');
       if (fmtBtn) {
         const rIdx = Number(fmtBtn.dataset.r);
