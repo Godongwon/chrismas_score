@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>크리스마스 이브 3vs3 풀리그 실시간 점수판</title>
+  <title>크리스마스 이브 풀리그 실시간 점수판</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -44,7 +44,6 @@
   </style>
 </head>
 <body class="text-slate-100 antialiased m-0 p-0 min-h-screen relative overflow-x-hidden">
-  <!-- Subtle Snowfall Canvas -->
   <canvas id="snowCanvas" class="fixed inset-0 pointer-events-none z-0 opacity-45"></canvas>
 
   <div class="relative z-10 w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-6">
@@ -65,14 +64,21 @@
           </div>
           <div class="flex items-center gap-2">
             <span class="text-2xl" aria-hidden="true">🏆</span>
-            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">크리스마스 이브 3vs3 풀리그</h1>
+            <h1 id="headerTitle" class="text-lg sm:text-xl font-extrabold tracking-tight text-white">크리스마스 이브 3vs3 풀리그</h1>
           </div>
           <p id="headerRuleText" class="text-xs text-slate-400">
             승리 +3점 · 원정 우세 가산점 +1점 · 동률 시 득실차 우선
           </p>
         </div>
 
-        <div class="flex flex-nowrap items-center gap-2 shrink-0">
+        <div class="flex flex-nowrap items-center gap-2 shrink-0 overflow-x-auto">
+          <button
+            id="settingsBtn"
+            type="button"
+            class="whitespace-nowrap px-3 py-2 rounded-xl text-xs font-semibold bg-violet-500/15 text-violet-300 border border-violet-400/25 hover:bg-violet-500/25 hover:border-violet-400/40 transition cursor-pointer"
+          >
+            ⚙️ 설정
+          </button>
           <button
             id="rulesBtn"
             type="button"
@@ -101,6 +107,82 @@
     <!-- Toast Notification -->
     <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white shadow-2xl border border-emerald-400/30">
       복사되었습니다!
+    </div>
+
+    <!-- Settings Modal -->
+    <div
+      id="settingsModal"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settingsModalTitle"
+    >
+      <div class="w-full max-w-md glass-card rounded-2xl shadow-2xl overflow-hidden border border-white/15">
+        <div class="h-1 w-full festive-bar"></div>
+        <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+          <h3 id="settingsModalTitle" class="text-base font-bold text-white flex items-center gap-2">
+            <span>⚙️</span> 리그 설정
+          </h3>
+          <button
+            id="closeSettingsX"
+            type="button"
+            aria-label="닫기"
+            class="w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer flex items-center justify-center text-sm"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="p-5 space-y-5">
+          <!-- Team Count -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-slate-200">팀 개수 (2 ~ 8팀)</label>
+              <span id="settingTeamVal" class="text-xs font-bold text-violet-300 tabular-nums">3팀</span>
+            </div>
+            <div id="teamCountBtns" class="grid grid-cols-7 gap-1.5"></div>
+          </div>
+
+          <!-- Round Count -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-slate-200">라운드 수 (1 ~ 10라운드)</label>
+              <span id="settingRoundVal" class="text-xs font-bold text-emerald-300 tabular-nums">3라운드</span>
+            </div>
+            <div class="flex items-center gap-3 bg-black/35 border border-white/10 rounded-xl p-2 justify-between">
+              <button id="roundDecBtn" type="button" class="w-9 h-9 rounded-lg bg-white/5 hover:bg-white/15 text-white font-bold transition cursor-pointer">−</button>
+              <span id="settingRoundBig" class="text-base font-extrabold text-white tabular-nums">3 라운드</span>
+              <button id="roundIncBtn" type="button" class="w-9 h-9 rounded-lg bg-white/5 hover:bg-white/15 text-white font-bold transition cursor-pointer">+</button>
+            </div>
+          </div>
+
+          <!-- Summary Preview -->
+          <div class="p-3.5 rounded-xl glass-inner space-y-1 text-xs">
+            <div class="text-slate-400">생성될 경기 요약</div>
+            <div id="settingSummaryText" class="text-slate-100 font-semibold"></div>
+            <div class="text-[11px] text-amber-300/80 pt-1">
+              ※ 설정을 변경해 적용하면 현재 입력된 경기 점수는 초기화됩니다. (기존 팀명은 유지)
+            </div>
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 border-t border-white/10 flex justify-end gap-2">
+          <button
+            id="cancelSettingsBtn"
+            type="button"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 hover:bg-white/10 transition cursor-pointer"
+          >
+            취소
+          </button>
+          <button
+            id="applySettingsBtn"
+            type="button"
+            class="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-500 hover:to-indigo-500 transition cursor-pointer"
+          >
+            설정 적용
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Rules Modal -->
@@ -175,52 +257,13 @@
       </div>
     </div>
 
-    <!-- Main 2-Column Layout (Left: Teams + Rounds, Right: Sticky Standings) -->
+    <!-- Main 2-Column Layout -->
     <div class="flex flex-col lg:flex-row lg:items-start gap-6">
 
       <!-- Left Column -->
       <div class="flex-1 min-w-0 space-y-6 order-2 lg:order-1">
-        <!-- Team Name Setup -->
-        <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="glass-card rounded-2xl p-3.5 border-t-2 border-t-rose-500/80 space-y-2 shadow-lg shadow-black/25">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30">A팀</span>
-              <span id="teamMiniA" class="text-[11px] font-medium text-slate-400 tabular-nums">0승 0패 · 0점</span>
-            </div>
-            <input
-              id="teamNameA"
-              type="text"
-              placeholder="A팀 이름 입력"
-              class="w-full bg-black/30 border border-white/10 focus:border-rose-400/60 rounded-xl px-3 py-2 text-sm font-medium text-white placeholder:text-slate-500 transition"
-            />
-          </div>
-
-          <div class="glass-card rounded-2xl p-3.5 border-t-2 border-t-emerald-500/80 space-y-2 shadow-lg shadow-black/25">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">B팀</span>
-              <span id="teamMiniB" class="text-[11px] font-medium text-slate-400 tabular-nums">0승 0패 · 0점</span>
-            </div>
-            <input
-              id="teamNameB"
-              type="text"
-              placeholder="B팀 이름 입력"
-              class="w-full bg-black/30 border border-white/10 focus:border-emerald-400/60 rounded-xl px-3 py-2 text-sm font-medium text-white placeholder:text-slate-500 transition"
-            />
-          </div>
-
-          <div class="glass-card rounded-2xl p-3.5 border-t-2 border-t-amber-500/80 space-y-2 shadow-lg shadow-black/25">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30">C팀</span>
-              <span id="teamMiniC" class="text-[11px] font-medium text-slate-400 tabular-nums">0승 0패 · 0점</span>
-            </div>
-            <input
-              id="teamNameC"
-              type="text"
-              placeholder="C팀 이름 입력"
-              class="w-full bg-black/30 border border-white/10 focus:border-amber-400/60 rounded-xl px-3 py-2 text-sm font-medium text-white placeholder:text-slate-500 transition"
-            />
-          </div>
-        </section>
+        <!-- Dynamic Team Name Setup -->
+        <section id="teamsContainer" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></section>
 
         <!-- Rounds & Matches -->
         <section class="space-y-4">
@@ -383,6 +426,7 @@
     })();
 
     const STORAGE_KEY = 'xmas_eve_3v3_scoreboard_v1';
+    const ALL_CODES = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 
     const FORMATS = {
       bo3: { label: '3판 2선승제', short: '3판 2선', targetWins: 2 },
@@ -391,53 +435,69 @@
       bo1: { label: '한판승부', short: '한판승부', targetWins: 1 },
     };
 
-    const TEAM_THEME = {
-      A: { dot: 'bg-rose-400', badge: 'bg-rose-500/20 text-rose-300 border-rose-500/30', border: 'border-l-rose-500/70' },
-      B: { dot: 'bg-emerald-400', badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30', border: 'border-l-emerald-500/70' },
-      C: { dot: 'bg-amber-400', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/30', border: 'border-l-amber-500/70' },
-    };
+    const TEAM_PALETTE = [
+      { dot: 'bg-rose-400', badge: 'bg-rose-500/20 text-rose-300 border-rose-500/30', border: 'border-l-rose-500/70', top: 'border-t-rose-500/80', focus: 'focus:border-rose-400/60' },
+      { dot: 'bg-emerald-400', badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30', border: 'border-l-emerald-500/70', top: 'border-t-emerald-500/80', focus: 'focus:border-emerald-400/60' },
+      { dot: 'bg-amber-400', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/30', border: 'border-l-amber-500/70', top: 'border-t-amber-500/80', focus: 'focus:border-amber-400/60' },
+      { dot: 'bg-sky-400', badge: 'bg-sky-500/20 text-sky-300 border-sky-500/30', border: 'border-l-sky-500/70', top: 'border-t-sky-500/80', focus: 'focus:border-sky-400/60' },
+      { dot: 'bg-violet-400', badge: 'bg-violet-500/20 text-violet-300 border-violet-500/30', border: 'border-l-violet-500/70', top: 'border-t-violet-500/80', focus: 'focus:border-violet-400/60' },
+      { dot: 'bg-cyan-400', badge: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30', border: 'border-l-cyan-500/70', top: 'border-t-cyan-500/80', focus: 'focus:border-cyan-400/60' },
+      { dot: 'bg-orange-400', badge: 'bg-orange-500/20 text-orange-300 border-orange-500/30', border: 'border-l-orange-500/70', top: 'border-t-orange-500/80', focus: 'focus:border-orange-400/60' },
+      { dot: 'bg-pink-400', badge: 'bg-pink-500/20 text-pink-300 border-pink-500/30', border: 'border-l-pink-500/70', top: 'border-t-pink-500/80', focus: 'focus:border-pink-400/60' },
+    ];
 
-    function createDefaultState() {
+    function getTeamTheme(code) {
+      const idx = ALL_CODES.indexOf(code);
+      return TEAM_PALETTE[idx >= 0 ? idx % TEAM_PALETTE.length : 0];
+    }
+
+    function generateMatchesForTeams(codes, roundId) {
+      if (codes.length === 3 && codes[0] === 'A' && codes[1] === 'B' && codes[2] === 'C') {
+        return [
+          { id: `r${roundId}m1`, left: 'B', right: 'C', leftScore: 0, rightScore: 0 },
+          { id: `r${roundId}m2`, left: 'A', right: 'C', leftScore: 0, rightScore: 0 },
+          { id: `r${roundId}m3`, left: 'A', right: 'B', leftScore: 0, rightScore: 0 },
+        ];
+      }
+      const matches = [];
+      let mNum = 1;
+      for (let i = 0; i < codes.length; i++) {
+        for (let j = i + 1; j < codes.length; j++) {
+          matches.push({
+            id: `r${roundId}m${mNum++}`,
+            left: codes[i],
+            right: codes[j],
+            leftScore: 0,
+            rightScore: 0,
+          });
+        }
+      }
+      return matches;
+    }
+
+    function createState(teamCount = 3, roundCount = 3, prevTeams = {}) {
+      const codes = ALL_CODES.slice(0, teamCount);
+      const teams = {};
+      codes.forEach((c) => {
+        teams[c] = prevTeams[c] || '';
+      });
+
+      const rounds = Array.from({ length: roundCount }, (_, idx) => {
+        const id = idx + 1;
+        const hour = 15 + idx;
+        return {
+          id,
+          time: `${String(hour % 24).padStart(2, '0')}:00`,
+          owner: codes[idx % codes.length],
+          format: 'bo3',
+          matches: generateMatchesForTeams(codes, id),
+        };
+      });
+
       return {
-        teams: { A: '', B: '', C: '' },
-        rounds: [
-          {
-            id: 1,
-            time: '15:00',
-            owner: 'A',
-            game: '',
-            format: 'bo3',
-            matches: [
-              { id: 'r1m1', left: 'B', right: 'C', leftScore: 0, rightScore: 0 },
-              { id: 'r1m2', left: 'A', right: 'C', leftScore: 0, rightScore: 0 },
-              { id: 'r1m3', left: 'A', right: 'B', leftScore: 0, rightScore: 0 },
-            ],
-          },
-          {
-            id: 2,
-            time: '16:00',
-            owner: 'B',
-            game: '',
-            format: 'bo3',
-            matches: [
-              { id: 'r2m1', left: 'B', right: 'C', leftScore: 0, rightScore: 0 },
-              { id: 'r2m2', left: 'A', right: 'C', leftScore: 0, rightScore: 0 },
-              { id: 'r2m3', left: 'A', right: 'B', leftScore: 0, rightScore: 0 },
-            ],
-          },
-          {
-            id: 3,
-            time: '17:00',
-            owner: 'C',
-            game: '',
-            format: 'bo3',
-            matches: [
-              { id: 'r3m1', left: 'B', right: 'C', leftScore: 0, rightScore: 0 },
-              { id: 'r3m2', left: 'A', right: 'C', leftScore: 0, rightScore: 0 },
-              { id: 'r3m3', left: 'A', right: 'B', leftScore: 0, rightScore: 0 },
-            ],
-          },
-        ],
+        teamCodes: codes,
+        teams,
+        rounds,
         overtime: null,
       };
     }
@@ -447,18 +507,19 @@
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return createDefaultState();
+        if (!raw) return createState(3, 3);
         const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.teamCodes) || parsed.teamCodes.length < 2) {
+          parsed.teamCodes = ['A', 'B', 'C'];
+        }
         if (Array.isArray(parsed.rounds)) {
           parsed.rounds.forEach((r) => {
-            if (!r.format || !FORMATS[r.format]) {
-              r.format = 'bo3';
-            }
+            if (!r.format || !FORMATS[r.format]) r.format = 'bo3';
           });
         }
         return parsed;
       } catch {
-        return createDefaultState();
+        return createState(3, 3);
       }
     }
 
@@ -488,7 +549,8 @@
     }
 
     function getRoundBonusTeams(round) {
-      const roundWins = { A: 0, B: 0, C: 0 };
+      const roundWins = {};
+      state.teamCodes.forEach((c) => (roundWins[c] = 0));
       let decidedCount = 0;
       for (const m of round.matches) {
         const w = getMatchWinner(m, round);
@@ -498,35 +560,40 @@
         }
       }
       if (decidedCount === 0) return [];
-      const ownerWins = roundWins[round.owner];
-      return ['A', 'B', 'C'].filter(
+      const ownerWins = roundWins[round.owner] || 0;
+      return state.teamCodes.filter(
         (code) => code !== round.owner && roundWins[code] > ownerWins
       );
     }
 
     function computeStandings() {
-      const stats = {
-        A: { code: 'A', wins: 0, losses: 0, basePoints: 0, bonusPoints: 0, points: 0, gf: 0, ga: 0, diff: 0 },
-        B: { code: 'B', wins: 0, losses: 0, basePoints: 0, bonusPoints: 0, points: 0, gf: 0, ga: 0, diff: 0 },
-        C: { code: 'C', wins: 0, losses: 0, basePoints: 0, bonusPoints: 0, points: 0, gf: 0, ga: 0, diff: 0 },
-      };
+      const stats = {};
+      state.teamCodes.forEach((c) => {
+        stats[c] = { code: c, wins: 0, losses: 0, basePoints: 0, bonusPoints: 0, points: 0, gf: 0, ga: 0, diff: 0 };
+      });
 
       let completedMatches = 0;
+      let totalMatches = 0;
 
       for (const round of state.rounds) {
         for (const m of round.matches) {
-          stats[m.left].gf += m.leftScore;
-          stats[m.left].ga += m.rightScore;
-          stats[m.right].gf += m.rightScore;
-          stats[m.right].ga += m.leftScore;
+          totalMatches += 1;
+          if (stats[m.left]) {
+            stats[m.left].gf += m.leftScore;
+            stats[m.left].ga += m.rightScore;
+          }
+          if (stats[m.right]) {
+            stats[m.right].gf += m.rightScore;
+            stats[m.right].ga += m.leftScore;
+          }
 
           const winner = getMatchWinner(m, round);
-          if (winner === m.left) {
+          if (winner === m.left && stats[m.left] && stats[m.right]) {
             stats[m.left].wins += 1;
             stats[m.left].basePoints += 3;
             stats[m.right].losses += 1;
             completedMatches += 1;
-          } else if (winner === m.right) {
+          } else if (winner === m.right && stats[m.left] && stats[m.right]) {
             stats[m.right].wins += 1;
             stats[m.right].basePoints += 3;
             stats[m.left].losses += 1;
@@ -536,11 +603,14 @@
 
         const bonusTeams = getRoundBonusTeams(round);
         for (const code of bonusTeams) {
-          stats[code].bonusPoints += 1;
+          if (stats[code]) stats[code].bonusPoints += 1;
         }
       }
 
-      document.getElementById('progressPill').textContent = `${completedMatches} / 9 경기 완료`;
+      document.getElementById('progressPill').textContent = `${completedMatches} / ${totalMatches} 경기 완료`;
+      const n = state.teamCodes.length;
+      document.getElementById('headerTitle').textContent =
+        n === 3 ? '크리스마스 이브 3vs3 풀리그' : `크리스마스 이브 ${n}팀 풀리그`;
 
       const list = Object.values(stats).map((s) => ({
         ...s,
@@ -584,6 +654,38 @@
       return list;
     }
 
+    function renderTeamCards() {
+      const container = document.getElementById('teamsContainer');
+      const n = state.teamCodes.length;
+      container.className =
+        n === 2
+          ? 'grid grid-cols-1 sm:grid-cols-2 gap-3'
+          : n === 4
+          ? 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3'
+          : 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3';
+
+      container.innerHTML = state.teamCodes
+        .map((code) => {
+          const theme = getTeamTheme(code);
+          return `
+            <div class="glass-card rounded-2xl p-3.5 border-t-2 ${theme.top} space-y-2 shadow-lg shadow-black/25">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold px-2 py-0.5 rounded-md border ${theme.badge}">${code}팀</span>
+                <span id="teamMini${code}" class="text-[11px] font-medium text-slate-400 tabular-nums">0승 0패 · 0점</span>
+              </div>
+              <input
+                type="text"
+                data-team-input="${code}"
+                value="${escapeAttr(state.teams[code] || '')}"
+                placeholder="${code}팀 이름 입력"
+                class="w-full bg-black/30 border border-white/10 ${theme.focus} rounded-xl px-3 py-2 text-sm font-medium text-white placeholder:text-slate-500 transition"
+              />
+            </div>
+          `;
+        })
+        .join('');
+    }
+
     function renderStandings() {
       const standings = computeStandings();
       const tbody = document.getElementById('standingsBody');
@@ -607,6 +709,7 @@
 
       tbody.innerHTML = standings
         .map((s) => {
+          const theme = getTeamTheme(s.code);
           const diffStr = s.diff > 0 ? `+${s.diff}` : `${s.diff}`;
           const diffClass =
             s.diff > 0
@@ -626,7 +729,7 @@
               <td class="py-3 px-1 text-center text-sm">${badge}</td>
               <td class="py-3 px-2 font-semibold text-white">
                 <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="w-2 h-2 rounded-full ${TEAM_THEME[s.code].dot} shrink-0"></span>
+                  <span class="w-2 h-2 rounded-full ${theme.dot} shrink-0"></span>
                   <span class="truncate">${escapeHtml(teamLabel(s.code, true))}</span>
                 </div>
               </td>
@@ -661,7 +764,7 @@
       container.innerHTML = orderedRounds
         .map(({ round, rIdx, completed }) => {
           const fmt = getRoundFormat(round);
-          const ownerTheme = TEAM_THEME[round.owner];
+          const ownerTheme = getTeamTheme(round.owner);
           const formatButtons = formatKeys
             .map((key) => {
               const active = round.format === key;
@@ -852,10 +955,8 @@
         .replace(/"/g, '&quot;');
     }
 
-    function syncInputsFromState() {
-      document.getElementById('teamNameA').value = state.teams.A;
-      document.getElementById('teamNameB').value = state.teams.B;
-      document.getElementById('teamNameC').value = state.teams.C;
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, '&#39;');
     }
 
     function renderAll() {
@@ -866,10 +967,12 @@
 
     function generateTextScoreboard() {
       const standings = computeStandings();
+      const n = state.teamCodes.length;
+      const title = n === 3 ? '크리스마스 이브 3vs3 풀리그 실시간 점수판' : `크리스마스 이브 ${n}팀 풀리그 실시간 점수판`;
 
       const standingsLines = standings
         .map((s) => {
-          const name = state.teams[s.code].trim() || '팀명';
+          const name = (state.teams[s.code] || '').trim() || '팀명';
           const diffStr = s.diff > 0 ? `+${s.diff}` : `${s.diff}`;
           const bonusStr = s.bonusPoints > 0 ? ` (가산 +${s.bonusPoints})` : '';
           return `• ${s.code}팀 (${name}) : ${s.wins}승 ${s.losses}패 | 승점 ${s.points}점${bonusStr} | 득실 ${diffStr} (득 ${s.gf} / 실 ${s.ga})`;
@@ -897,7 +1000,7 @@
         overtimeText = `\n\n[🔥 연장전] ${ot.game} (${getRoundFormat(ot).label})\n${ot.left}팀 [ ${ot.leftScore} : ${ot.rightScore} ] ${ot.right}팀  → 우승: ${otW ? `${otW}팀` : ''}`;
       }
 
-      return `🏆 [크리스마스 이브 3vs3 풀리그 실시간 점수판] 🏆
+      return `🏆 [${title}] 🏆
 (승리 +3점 / 패배 0점 | 원정 우세 가산점 +1점 | 동률 시 라운드 득실차 우선)
 
 ━━━━━━━━━━━━━━━
@@ -920,12 +1023,14 @@ ${roundsText}${overtimeText}`;
       toast._timer = setTimeout(() => toast.classList.add('hidden'), 2000);
     }
 
-    ['A', 'B', 'C'].forEach((code) => {
-      document.getElementById(`teamName${code}`).addEventListener('input', (e) => {
-        state.teams[code] = e.target.value;
-        saveState();
-        renderAll();
-      });
+    // Team name input delegation
+    document.getElementById('teamsContainer').addEventListener('input', (e) => {
+      const input = e.target.closest('input[data-team-input]');
+      if (!input) return;
+      const code = input.dataset.teamInput;
+      state.teams[code] = input.value;
+      saveState();
+      renderAll();
     });
 
     document.getElementById('roundsContainer').addEventListener('click', (e) => {
@@ -985,11 +1090,90 @@ ${roundsText}${overtimeText}`;
 
     document.getElementById('resetBtn').addEventListener('click', () => {
       if (!confirm('모든 팀명과 점수를 초기화할까요?')) return;
-      state = createDefaultState();
+      state = createState(state.teamCodes.length, state.rounds.length);
       saveState();
-      syncInputsFromState();
+      renderTeamCards();
       renderAll();
       showToast('점수판이 초기화되었습니다.');
+    });
+
+    // Settings Modal
+    const settingsModal = document.getElementById('settingsModal');
+    let draftTeamCount = state.teamCodes.length;
+    let draftRoundCount = state.rounds.length;
+
+    function renderSettingsUI() {
+      document.getElementById('settingTeamVal').textContent = `${draftTeamCount}팀`;
+      document.getElementById('settingRoundVal').textContent = `${draftRoundCount}라운드`;
+      document.getElementById('settingRoundBig').textContent = `${draftRoundCount} 라운드`;
+
+      const matchesPerRound = (draftTeamCount * (draftTeamCount - 1)) / 2;
+      const total = matchesPerRound * draftRoundCount;
+      document.getElementById('settingSummaryText').textContent =
+        `${draftTeamCount}팀 풀리그 · 라운드당 ${matchesPerRound}경기 × ${draftRoundCount}라운드 = 총 ${total}경기`;
+
+      const btns = [2, 3, 4, 5, 6, 7, 8]
+        .map((n) => {
+          const active = n === draftTeamCount;
+          const cls = active
+            ? 'py-2 rounded-xl text-xs font-bold bg-violet-600 text-white shadow-sm cursor-pointer transition'
+            : 'py-2 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 hover:bg-white/10 cursor-pointer transition';
+          return `<button type="button" data-pick-teams="${n}" class="${cls}">${n}팀</button>`;
+        })
+        .join('');
+      document.getElementById('teamCountBtns').innerHTML = btns;
+    }
+
+    function openSettingsModal() {
+      draftTeamCount = state.teamCodes.length;
+      draftRoundCount = state.rounds.length;
+      renderSettingsUI();
+      settingsModal.classList.remove('hidden');
+    }
+
+    function closeSettingsModal() {
+      settingsModal.classList.add('hidden');
+    }
+
+    document.getElementById('settingsBtn').addEventListener('click', openSettingsModal);
+    document.getElementById('closeSettingsX').addEventListener('click', closeSettingsModal);
+    document.getElementById('cancelSettingsBtn').addEventListener('click', closeSettingsModal);
+    settingsModal.addEventListener('click', (e) => {
+      if (e.target === settingsModal) closeSettingsModal();
+    });
+
+    document.getElementById('teamCountBtns').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-pick-teams]');
+      if (!btn) return;
+      draftTeamCount = Number(btn.dataset.pickTeams);
+      renderSettingsUI();
+    });
+
+    document.getElementById('roundDecBtn').addEventListener('click', () => {
+      if (draftRoundCount > 1) {
+        draftRoundCount -= 1;
+        renderSettingsUI();
+      }
+    });
+
+    document.getElementById('roundIncBtn').addEventListener('click', () => {
+      if (draftRoundCount < 10) {
+        draftRoundCount += 1;
+        renderSettingsUI();
+      }
+    });
+
+    document.getElementById('applySettingsBtn').addEventListener('click', () => {
+      const changed =
+        draftTeamCount !== state.teamCodes.length || draftRoundCount !== state.rounds.length;
+      if (changed) {
+        state = createState(draftTeamCount, draftRoundCount, state.teams);
+        saveState();
+        renderTeamCards();
+        renderAll();
+        showToast(`${draftTeamCount}팀 · ${draftRoundCount}라운드로 설정되었습니다!`);
+      }
+      closeSettingsModal();
     });
 
     // Overtime Roulette Modal & Canvas Wheel
@@ -1002,7 +1186,7 @@ ${roundsText}${overtimeText}`;
     const spinRouletteBtn = document.getElementById('spinRouletteBtn');
     const startOvertimeBtn = document.getElementById('startOvertimeBtn');
 
-    const WHEEL_COLORS = ['#e11d48', '#059669', '#d97706', '#2563eb', '#7c3aed', '#0891b2'];
+    const WHEEL_COLORS = ['#e11d48', '#059669', '#d97706', '#2563eb', '#7c3aed', '#0891b2', '#ea580c', '#db2777'];
     let wheelAngle = 0;
     let isSpinning = false;
     let pickedGame = '';
@@ -1013,7 +1197,7 @@ ${roundsText}${overtimeText}`;
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
-      return items.length >= 2 ? items : ['A팀 게임', 'B팀 게임', 'C팀 게임'];
+      return items.length >= 2 ? items : state.teamCodes.map((c) => `${c}팀 게임`);
     }
 
     function drawWheel() {
@@ -1064,6 +1248,7 @@ ${roundsText}${overtimeText}`;
       tiedPair = [standings[0].code, standings[1].code];
       document.getElementById('rouletteMatchupText').textContent =
         `${teamLabel(tiedPair[0])} vs ${teamLabel(tiedPair[1])} (1위 결정전)`;
+      rouletteItemsInput.value = state.teamCodes.map((c) => `${c}팀 게임`).join(', ');
       pickedGame = '';
       rouletteResultBox.classList.add('hidden');
       startOvertimeBtn.disabled = true;
@@ -1196,10 +1381,11 @@ ${roundsText}${overtimeText}`;
       if (e.key === 'Escape') {
         if (!rulesModal.classList.contains('hidden')) closeRulesModal();
         if (!rouletteModal.classList.contains('hidden')) closeRouletteModal();
+        if (!settingsModal.classList.contains('hidden')) closeSettingsModal();
       }
     });
 
-    syncInputsFromState();
+    renderTeamCards();
     renderAll();
   </script>
 </body>
