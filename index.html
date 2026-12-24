@@ -170,9 +170,13 @@
         <h2 class="text-sm font-semibold text-slate-100 flex items-center gap-1.5">
           <span>📊</span> 실시간 종합 순위
         </h2>
-        <div id="tieAlert" class="hidden text-xs font-medium px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
-          ⚠️ 1위 동률 발생 — 연장전 필요!
-        </div>
+        <button
+          id="tieAlert"
+          type="button"
+          class="hidden text-xs font-semibold px-3 py-1.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition cursor-pointer shadow-sm"
+        >
+          ⚠️ 1위 동률 발생 — 연장전 룰렛 돌리기 🎡
+        </button>
       </div>
 
       <div class="overflow-x-auto">
@@ -204,7 +208,79 @@
       </div>
 
       <div id="roundsContainer" class="space-y-4"></div>
+      <div id="overtimeContainer"></div>
     </section>
+
+    <!-- Overtime Roulette Modal -->
+    <div
+      id="rouletteModal"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rouletteModalTitle"
+    >
+      <div class="w-full max-w-md bg-[#131926] border border-slate-700 rounded-2xl shadow-2xl overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+          <div>
+            <h3 id="rouletteModalTitle" class="text-base font-bold text-white flex items-center gap-2">
+              <span>🎡</span> 연장전 게임 돌림판
+            </h3>
+            <p id="rouletteMatchupText" class="text-xs text-amber-300 mt-0.5"></p>
+          </div>
+          <button
+            id="closeRouletteX"
+            type="button"
+            aria-label="닫기"
+            class="w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer flex items-center justify-center text-sm"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <!-- Wheel -->
+          <div class="relative flex flex-col items-center">
+            <div class="w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-t-[16px] border-t-amber-400 mb-1 z-10 drop-shadow"></div>
+            <canvas id="rouletteCanvas" width="260" height="260" class="rounded-full shadow-lg shadow-black/50"></canvas>
+          </div>
+
+          <!-- Result -->
+          <div id="rouletteResultBox" class="hidden text-center p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30">
+            <div class="text-xs text-emerald-300">당첨된 연장전 게임</div>
+            <div id="rouletteResultText" class="text-base font-bold text-white mt-0.5"></div>
+          </div>
+
+          <!-- Custom items input -->
+          <div class="space-y-1.5">
+            <label for="rouletteItemsInput" class="block text-xs text-slate-400">돌림판 항목 (쉼표로 구분해 수정 가능)</label>
+            <input
+              id="rouletteItemsInput"
+              type="text"
+              value="A팀 게임, B팀 게임, C팀 게임"
+              class="w-full bg-[#0d121c] border border-slate-800 focus:border-slate-600 rounded-lg px-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 transition"
+            />
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 border-t border-slate-800 flex items-center justify-between gap-2">
+          <button
+            id="spinRouletteBtn"
+            type="button"
+            class="flex-1 px-4 py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 transition cursor-pointer"
+          >
+            🎡 돌림판 돌리기
+          </button>
+          <button
+            id="startOvertimeBtn"
+            type="button"
+            disabled
+            class="flex-1 px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+          >
+            ⚔️ 연장전 라운드 추가
+          </button>
+        </div>
+      </div>
+    </div>
 
   </div>
 
@@ -259,10 +335,7 @@
             ],
           },
         ],
-        overtimeGame: '',
-        overtimeResult: '',
-        finalWinner: '',
-        easterEggAward: '',
+        overtime: null,
       };
     }
 
@@ -369,6 +442,11 @@
       list.sort((a, b) => {
         if (b.points !== a.points) return b.points - a.points;
         if (b.diff !== a.diff) return b.diff - a.diff;
+        if (state.overtime && state.overtime.active) {
+          const otWinner = getMatchWinner(state.overtime, state.overtime);
+          if (otWinner === a.code && (b.code === state.overtime.left || b.code === state.overtime.right)) return -1;
+          if (otWinner === b.code && (a.code === state.overtime.left || a.code === state.overtime.right)) return 1;
+        }
         if (b.bonusPoints !== a.bonusPoints) return b.bonusPoints - a.bonusPoints;
         if (b.gf !== a.gf) return b.gf - a.gf;
         return a.code.localeCompare(b.code);
@@ -376,11 +454,17 @@
 
       let currentRank = 1;
       for (let i = 0; i < list.length; i++) {
-        if (
+        const sameAsPrev =
           i > 0 &&
           list[i].points === list[i - 1].points &&
-          list[i].diff === list[i - 1].diff
-        ) {
+          list[i].diff === list[i - 1].diff &&
+          !(
+            state.overtime &&
+            state.overtime.active &&
+            getMatchWinner(state.overtime, state.overtime) === list[i - 1].code &&
+            (list[i].code === state.overtime.left || list[i].code === state.overtime.right)
+          );
+        if (sameAsPrev) {
           list[i].rank = list[i - 1].rank;
         } else {
           list[i].rank = currentRank;
@@ -400,8 +484,8 @@
       const topTied =
         hasAnyMatch &&
         standings.length >= 2 &&
-        standings[0].points === standings[1].points &&
-        standings[0].diff === standings[1].diff;
+        standings[0].rank === 1 &&
+        standings[1].rank === 1;
 
       tieAlert.classList.toggle('hidden', !topTied);
 
@@ -553,9 +637,95 @@
       document.getElementById('teamNameC').value = state.teams.C;
     }
 
+    function renderOvertime() {
+      const container = document.getElementById('overtimeContainer');
+      const ot = state.overtime;
+      if (!ot || !ot.active) {
+        container.innerHTML = '';
+        return;
+      }
+
+      const formatKeys = ['bo1', 'bo3', 'bo5', 'bo7'];
+      const fmt = getRoundFormat(ot);
+      const formatButtons = formatKeys
+        .map((key) => {
+          const active = ot.format === key;
+          const cls = active
+            ? 'px-2 py-1 rounded text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer'
+            : 'px-2 py-1 rounded text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer';
+          return `<button type="button" data-ot-format="${key}" class="${cls}">${FORMATS[key].short}</button>`;
+        })
+        .join('');
+
+      const winner = getMatchWinner(ot, ot);
+      const leftWon = winner === ot.left;
+      const rightWon = winner === ot.right;
+      const winnerBadge = winner
+        ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">🏆 우승: ${escapeHtml(teamLabel(winner))}</span>`
+        : `<span class="text-xs text-slate-500">진행 전 / 중</span>`;
+
+      container.innerHTML = `
+        <div class="bg-[#131926] border border-amber-500/40 rounded-xl p-4 space-y-3 shadow-lg shadow-amber-950/20">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-800">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                🔥 연장전
+              </span>
+              <span class="text-sm font-semibold text-white">${escapeHtml(ot.game)}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex flex-wrap items-center gap-1 bg-[#0d121c] border border-slate-800 rounded-lg p-1">
+                ${formatButtons}
+              </div>
+              <button type="button" data-ot-remove="true" class="px-2 py-1 rounded text-xs text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition cursor-pointer">
+                삭제
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-[#0d121c] border border-slate-800">
+            <div class="flex items-center gap-2 text-xs text-amber-300 shrink-0 font-semibold">
+              결승전
+            </div>
+
+            <div class="flex items-center justify-between sm:justify-center gap-2 sm:gap-4 flex-1 min-w-0">
+              <div class="flex items-center gap-2 min-w-0 flex-1 justify-end">
+                <span class="text-sm truncate ${leftWon ? 'font-bold text-amber-300' : 'font-medium text-slate-200'}">${escapeHtml(teamLabel(ot.left))}</span>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-ot-action="dec" data-side="left"
+                    class="w-7 h-7 rounded-md bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold hover:bg-slate-700 transition cursor-pointer">−</button>
+                  <span class="w-7 text-center text-base font-bold tabular-nums text-white">${ot.leftScore}</span>
+                  <button type="button" data-ot-action="inc" data-side="left"
+                    class="w-7 h-7 rounded-md bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold hover:bg-slate-700 transition cursor-pointer">+</button>
+                </div>
+              </div>
+
+              <span class="text-xs font-bold text-slate-500 shrink-0">:</span>
+
+              <div class="flex items-center gap-2 min-w-0 flex-1 justify-start">
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-ot-action="dec" data-side="right"
+                    class="w-7 h-7 rounded-md bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold hover:bg-slate-700 transition cursor-pointer">−</button>
+                  <span class="w-7 text-center text-base font-bold tabular-nums text-white">${ot.rightScore}</span>
+                  <button type="button" data-ot-action="inc" data-side="right"
+                    class="w-7 h-7 rounded-md bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold hover:bg-slate-700 transition cursor-pointer">+</button>
+                </div>
+                <span class="text-sm truncate ${rightWon ? 'font-bold text-amber-300' : 'font-medium text-slate-200'}">${escapeHtml(teamLabel(ot.right))}</span>
+              </div>
+            </div>
+
+            <div class="sm:w-32 flex justify-end shrink-0">
+              ${winnerBadge}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     function renderAll() {
       renderStandings();
       renderRounds();
+      renderOvertime();
     }
 
     function generateTextScoreboard() {
@@ -584,6 +754,13 @@
         })
         .join('\n\n');
 
+      let overtimeText = '';
+      if (state.overtime && state.overtime.active) {
+        const ot = state.overtime;
+        const otW = getMatchWinner(ot, ot);
+        overtimeText = `\n\n[🔥 연장전] ${ot.game} (${getRoundFormat(ot).label})\n${ot.left}팀 [ ${ot.leftScore} : ${ot.rightScore} ] ${ot.right}팀  → 우승: ${otW ? `${otW}팀` : ''}`;
+      }
+
       return `🏆 [크리스마스 이브 3vs3 풀리그 실시간 점수판] 🏆
 (승리 +3점 / 패배 0점 | 동률 시 라운드 득실차 우선)
 
@@ -596,7 +773,7 @@ ${standingsLines}
 ⚔️ 경기별 기록
 ━━━━━━━━━━━━━━━
 
-${roundsText}`;
+${roundsText}${overtimeText}`;
     }
 
     function showToast(msg) {
@@ -677,6 +854,193 @@ ${roundsText}`;
       syncInputsFromState();
       renderAll();
       showToast('점수판이 초기화되었습니다.');
+    });
+
+    // Overtime Roulette Modal & Canvas Wheel
+    const rouletteModal = document.getElementById('rouletteModal');
+    const rouletteCanvas = document.getElementById('rouletteCanvas');
+    const rouletteCtx = rouletteCanvas.getContext('2d');
+    const rouletteItemsInput = document.getElementById('rouletteItemsInput');
+    const rouletteResultBox = document.getElementById('rouletteResultBox');
+    const rouletteResultText = document.getElementById('rouletteResultText');
+    const spinRouletteBtn = document.getElementById('spinRouletteBtn');
+    const startOvertimeBtn = document.getElementById('startOvertimeBtn');
+
+    const WHEEL_COLORS = ['#e11d48', '#059669', '#d97706', '#2563eb', '#7c3aed', '#0891b2'];
+    let wheelAngle = 0;
+    let isSpinning = false;
+    let pickedGame = '';
+    let tiedPair = ['A', 'B'];
+
+    function getWheelItems() {
+      const items = rouletteItemsInput.value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      return items.length >= 2 ? items : ['A팀 게임', 'B팀 게임', 'C팀 게임'];
+    }
+
+    function drawWheel() {
+      const items = getWheelItems();
+      const cx = rouletteCanvas.width / 2;
+      const cy = rouletteCanvas.height / 2;
+      const radius = cx - 6;
+      const arc = (Math.PI * 2) / items.length;
+
+      rouletteCtx.clearRect(0, 0, rouletteCanvas.width, rouletteCanvas.height);
+
+      items.forEach((label, i) => {
+        const start = wheelAngle + i * arc;
+        const end = start + arc;
+
+        rouletteCtx.beginPath();
+        rouletteCtx.moveTo(cx, cy);
+        rouletteCtx.arc(cx, cy, radius, start, end);
+        rouletteCtx.closePath();
+        rouletteCtx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
+        rouletteCtx.fill();
+        rouletteCtx.strokeStyle = '#0b0f17';
+        rouletteCtx.lineWidth = 2;
+        rouletteCtx.stroke();
+
+        rouletteCtx.save();
+        rouletteCtx.translate(cx, cy);
+        rouletteCtx.rotate(start + arc / 2);
+        rouletteCtx.textAlign = 'right';
+        rouletteCtx.fillStyle = '#ffffff';
+        rouletteCtx.font = 'bold 13px sans-serif';
+        const displayLabel = label.length > 9 ? `${label.slice(0, 8)}…` : label;
+        rouletteCtx.fillText(displayLabel, radius - 14, 5);
+        rouletteCtx.restore();
+      });
+
+      rouletteCtx.beginPath();
+      rouletteCtx.arc(cx, cy, 18, 0, Math.PI * 2);
+      rouletteCtx.fillStyle = '#131926';
+      rouletteCtx.fill();
+      rouletteCtx.strokeStyle = '#f59e0b';
+      rouletteCtx.lineWidth = 3;
+      rouletteCtx.stroke();
+    }
+
+    function openRouletteModal() {
+      const standings = computeStandings();
+      tiedPair = [standings[0].code, standings[1].code];
+      document.getElementById('rouletteMatchupText').textContent =
+        `${teamLabel(tiedPair[0])} vs ${teamLabel(tiedPair[1])} (1위 결정전)`;
+      pickedGame = '';
+      rouletteResultBox.classList.add('hidden');
+      startOvertimeBtn.disabled = true;
+      drawWheel();
+      rouletteModal.classList.remove('hidden');
+    }
+
+    function closeRouletteModal() {
+      if (isSpinning) return;
+      rouletteModal.classList.add('hidden');
+    }
+
+    document.getElementById('tieAlert').addEventListener('click', openRouletteModal);
+    document.getElementById('closeRouletteX').addEventListener('click', closeRouletteModal);
+    rouletteModal.addEventListener('click', (e) => {
+      if (e.target === rouletteModal) closeRouletteModal();
+    });
+    rouletteItemsInput.addEventListener('input', () => {
+      if (!isSpinning) drawWheel();
+    });
+
+    spinRouletteBtn.addEventListener('click', () => {
+      if (isSpinning) return;
+      isSpinning = true;
+      spinRouletteBtn.disabled = true;
+      startOvertimeBtn.disabled = true;
+      rouletteResultBox.classList.add('hidden');
+
+      const items = getWheelItems();
+      const startAngle = wheelAngle;
+      const extraSpins = Math.PI * 2 * (6 + Math.random() * 4);
+      const duration = 3600;
+      const startTime = performance.now();
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - t, 3);
+        wheelAngle = startAngle + extraSpins * eased;
+        drawWheel();
+
+        if (t < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          isSpinning = false;
+          spinRouletteBtn.disabled = false;
+          const arc = (Math.PI * 2) / items.length;
+          // Pointer is at top (-PI/2)
+          const normalized = (((-Math.PI / 2 - wheelAngle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+          const idx = Math.floor(normalized / arc) % items.length;
+          pickedGame = items[idx];
+          rouletteResultText.textContent = `🎉 ${pickedGame}`;
+          rouletteResultBox.classList.remove('hidden');
+          startOvertimeBtn.disabled = false;
+        }
+      }
+      requestAnimationFrame(animate);
+    });
+
+    startOvertimeBtn.addEventListener('click', () => {
+      if (!pickedGame) return;
+      state.overtime = {
+        active: true,
+        left: tiedPair[0],
+        right: tiedPair[1],
+        game: pickedGame,
+        format: 'bo1',
+        leftScore: 0,
+        rightScore: 0,
+      };
+      saveState();
+      renderAll();
+      closeRouletteModal();
+      showToast(`연장전(${pickedGame}) 라운드가 추가되었습니다!`);
+    });
+
+    document.getElementById('overtimeContainer').addEventListener('click', (e) => {
+      const ot = state.overtime;
+      if (!ot || !ot.active) return;
+
+      if (e.target.closest('button[data-ot-remove]')) {
+        state.overtime = null;
+        saveState();
+        renderAll();
+        return;
+      }
+
+      const fmtBtn = e.target.closest('button[data-ot-format]');
+      if (fmtBtn) {
+        const newFormat = fmtBtn.dataset.otFormat;
+        if (!FORMATS[newFormat] || ot.format === newFormat) return;
+        ot.format = newFormat;
+        const maxScore = FORMATS[newFormat].targetWins;
+        if (ot.leftScore > maxScore) ot.leftScore = maxScore;
+        if (ot.rightScore > maxScore) ot.rightScore = maxScore;
+        saveState();
+        renderAll();
+        return;
+      }
+
+      const btn = e.target.closest('button[data-ot-action]');
+      if (!btn) return;
+      const side = btn.dataset.side;
+      const action = btn.dataset.otAction;
+      const key = side === 'left' ? 'leftScore' : 'rightScore';
+      const maxScore = getRoundFormat(ot).targetWins;
+      if (action === 'inc' && ot[key] < maxScore) {
+        ot[key] += 1;
+      } else if (action === 'dec' && ot[key] > 0) {
+        ot[key] -= 1;
+      }
+      saveState();
+      renderAll();
     });
 
     // Rules Modal
